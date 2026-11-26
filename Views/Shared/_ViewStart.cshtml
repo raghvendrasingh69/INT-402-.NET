@@ -1,8 +1,7 @@
 ﻿@{
     Layout = "~/Views/Shared/_Layout.cshtml";
-    var current = ViewContext.RouteData.Values["action"]?.ToString() ?? "";
-    string On(string a) => string.Equals(current, a, StringComparison.OrdinalIgnoreCase) ? "active" : "";
 }
+
 
 <div class="container-fluid">
     <div class="row">
