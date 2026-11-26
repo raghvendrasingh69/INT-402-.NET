@@ -9,20 +9,24 @@ using STM.Services.Interfaces;
 
 var builder = WebApplication.CreateBuilder(args);
 
-// Forward Render's original HTTPS request information to ASP.NET Core
+// Render terminates HTTPS at its proxy and forwards the original scheme.
+// Only clear proxy trust restrictions if the app cannot be reached directly
+// by untrusted clients outside Render's proxy.
 builder.Services.Configure<ForwardedHeadersOptions>(options =>
 {
     options.ForwardedHeaders =
         ForwardedHeaders.XForwardedFor |
         ForwardedHeaders.XForwardedProto;
 
-    // Render should be the only proxy reaching this container.
-    // Clearing trust restrictions is appropriate for most Render deployments.
+    options.ForwardLimit = 1;
+
+    // Render proxy IPs may change. Keep these lines only when direct access
+    // to the app container is blocked and traffic comes through Render.
     options.KnownIPNetworks.Clear();
     options.KnownProxies.Clear();
 });
 
-// ---- Logging: console/debug as before, plus a daily file in the logs folder ----
+// Logging: console/debug plus a daily file in the logs folder.
 builder.Logging.AddProvider(
     new FileLoggerProvider(
         Path.Combine(builder.Environment.ContentRootPath, "logs")
@@ -51,11 +55,9 @@ builder.Services
         options.Password.RequireNonAlphanumeric = false;
 
         options.Lockout.MaxFailedAccessAttempts = 5;
-        options.Lockout.DefaultLockoutTimeSpan =
-            TimeSpan.FromMinutes(5);
+        options.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(5);
 
-        options.Stores.SchemaVersion =
-            IdentitySchemaVersions.Version2;
+        options.Stores.SchemaVersion = IdentitySchemaVersions.Version2;
     })
     .AddEntityFrameworkStores<AppDbContext>()
     .AddDefaultTokenProviders();
@@ -78,12 +80,9 @@ builder.Services.AddAntiforgery(options =>
 
 builder.Services.AddControllersWithViews(options =>
 {
-    options.Filters.Add(
-        new AutoValidateAntiforgeryTokenAttribute()
-    );
+    options.Filters.Add(new AutoValidateAntiforgeryTokenAttribute());
 });
 
-// ---- Services ----
 builder.Services.AddScoped<IAccountService, AccountService>();
 builder.Services.AddScoped<IRecommendationService, RecommendationService>();
 builder.Services.AddScoped<ITripService, TripService>();
@@ -94,16 +93,14 @@ builder.Services.AddScoped<IAdminService, AdminService>();
 
 var app = builder.Build();
 
-// Must run before HTTPS redirection and HTTPS-dependent middleware
+// Must run before HTTPS redirection and other middleware that uses the scheme.
 app.UseForwardedHeaders();
 
 await IdentitySeeder.SeedAsync(app.Services);
 
-// Friendly error page in Production, or in Development
-// when "FriendlyErrorPages" is enabled
 var friendlyErrors =
-    !app.Environment.IsDevelopment()
-    || app.Configuration.GetValue<bool>("FriendlyErrorPages");
+    !app.Environment.IsDevelopment() ||
+    app.Configuration.GetValue<bool>("FriendlyErrorPages");
 
 if (friendlyErrors)
 {
@@ -115,7 +112,6 @@ if (!app.Environment.IsDevelopment())
     app.UseHsts();
 }
 
-// 404, 403 and other empty error responses
 app.UseStatusCodePagesWithReExecute(
     "/Home/StatusCode",
     "?code={0}"
@@ -127,8 +123,7 @@ app.Use(async (context, next) =>
 
     headers["X-Content-Type-Options"] = "nosniff";
     headers["X-Frame-Options"] = "DENY";
-    headers["Referrer-Policy"] =
-        "strict-origin-when-cross-origin";
+    headers["Referrer-Policy"] = "strict-origin-when-cross-origin";
     headers["Permissions-Policy"] =
         "camera=(), microphone=(), geolocation=()";
 
@@ -138,7 +133,6 @@ app.Use(async (context, next) =>
 app.UseHttpsRedirection();
 app.UseStaticFiles();
 app.UseRouting();
-
 app.UseAuthentication();
 app.UseAuthorization();
 
