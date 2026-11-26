@@ -1,0 +1,126 @@
+﻿@model RecommendationsPageViewModel
+@{
+    ViewData["Title"] = "Recommendations";
+    var p = Model.Preferences;
+    var days = p.EffectiveDays;
+    var startDate = p.StartDate?.ToString("yyyy-MM-dd");
+    var endDate = p.EndDate?.ToString("yyyy-MM-dd");
+
+    var editUrl = Url.Action("Preferences", "Trip", new
+    {
+        budget = p.Budget, days = days, startCity = p.StartCity,
+        startDate = startDate, endDate = endDate, interestIds = p.InterestIds
+    });
+    var resetUrl = Url.Action("Recommendations", "Trip", new
+    {
+        Budget = p.Budget, Days = days, StartCity = p.StartCity,
+        StartDate = startDate, EndDate = endDate, InterestIds = p.InterestIds
+    });
+    var sort = p.Sort ?? "match";
+}
+
+<div class="container section">
+    <div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-4">
+        <div>
+            <h1 class="h2 section-title">Destinations for you</h1>
+            <div class="d-flex flex-wrap gap-2 mt-2">
+                <span class="summary-chip"><i class="bi bi-wallet2" aria-hidden="true"></i>@Money.Inr(p.Budget)</span>
+                <span class="summary-chip"><i class="bi bi-calendar3" aria-hidden="true"></i>@days @(days == 1 ? "day" : "days")</span>
+                @if (!string.IsNullOrWhiteSpace(p.StartCity))
+                {
+                    <span class="summary-chip"><i class="bi bi-geo" aria-hidden="true"></i>From @p.StartCity</span>
+                }
+                @foreach (var i in Model.SelectedInterests)
+                {
+                    <span class="summary-chip"><i class="bi @i.IconClass" aria-hidden="true"></i>@i.Name</span>
+                }
+            </div>
+        </div>
+        <a class="btn btn-outline-primary" href="@editUrl"><i class="bi bi-pencil me-1" aria-hidden="true"></i>Change preferences</a>
+    </div>
+
+    <div class="row g-4">
+        <!-- Filters -->
+        <aside class="col-lg-3" aria-label="Filters and sorting">
+            <form method="get" asp-controller="Trip" asp-action="Recommendations" class="card filter-card">
+                <div class="card-body">
+                    <h2 class="h6 mb-3">Sort and filter</h2>
+
+                    <input type="hidden" name="Budget" value="@p.Budget" />
+                    <input type="hidden" name="Days" value="@days" />
+                    <input type="hidden" name="StartCity" value="@p.StartCity" />
+                    <input type="hidden" name="StartDate" value="@startDate" />
+                    <input type="hidden" name="EndDate" value="@endDate" />
+                    @foreach (var id in p.InterestIds)
+                    {
+                        <input type="hidden" name="InterestIds" value="@id" />
+                    }
+
+                    <div class="mb-3">
+                        <label for="Sort" class="form-label">Sort by</label>
+                        <select id="Sort" name="Sort" class="form-select">
+                            <option value="match" selected="@(sort == "match")">Best match</option>
+                            <option value="cost_asc" selected="@(sort == "cost_asc")">Cost: low to high</option>
+                            <option value="cost_desc" selected="@(sort == "cost_desc")">Cost: high to low</option>
+                            <option value="name" selected="@(sort == "name")">Name: A to Z</option>
+                        </select>
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="MaxCost" class="form-label">Max stay cost (Rs.)</label>
+                        <input id="MaxCost" name="MaxCost" type="number" min="1" step="1" class="form-control" value="@p.MaxCost" placeholder="No limit" />
+                    </div>
+
+                    @if (p.InterestIds.Any())
+                    {
+                        <div class="form-check mb-3">
+                            <input class="form-check-input" type="checkbox" id="OnlyMatching" name="OnlyMatching" value="true" checked="@p.OnlyMatching" />
+                            <label class="form-check-label" for="OnlyMatching">Only show interest matches</label>
+                        </div>
+                    }
+
+                    <div class="d-grid gap-2">
+                        <button type="submit" class="btn btn-primary">Apply</button>
+                        <a class="btn btn-outline-primary" href="@resetUrl">Reset</a>
+                    </div>
+                </div>
+            </form>
+        </aside>
+
+        <!-- Results -->
+        <section class="col-lg-9" aria-live="polite">
+            @if (Model.Destinations.Any())
+            {
+                <p class="text-muted">@Model.Destinations.Count @(Model.Destinations.Count == 1 ? "destination fits" : "destinations fit") your budget.</p>
+                <div class="row g-4">
+                    @foreach (var d in Model.Destinations)
+                    {
+                        <div class="col-sm-6 col-xl-4"><partial name="_DestinationCard" model="d" /></div>
+                    }
+                </div>
+            }
+            else if (Model.TotalBeforeFilters > 0)
+            {
+                <div class="card card-body text-center py-5">
+                    <div class="step-icon" aria-hidden="true"><i class="bi bi-funnel"></i></div>
+                    <h2 class="h5">No destinations match your filters</h2>
+                    <p class="text-muted">Try loosening the filters to see the @Model.TotalBeforeFilters that fit your budget.</p>
+                    <div><a class="btn btn-primary" href="@resetUrl">Reset filters</a></div>
+                </div>
+            }
+            else
+            {
+                <div class="card card-body text-center py-5">
+                    <div class="step-icon" aria-hidden="true"><i class="bi bi-emoji-frown"></i></div>
+                    <h2 class="h5">No destinations found</h2>
+                    <p class="text-muted mb-1">Try increasing your budget or reducing the number of days.</p>
+                    @if (Model.CheapestEstimate.HasValue)
+                    {
+                        <p class="text-muted">The most affordable destination for @days @(days == 1 ? "day" : "days") starts at about <strong>@Money.Inr(Model.CheapestEstimate)</strong>.</p>
+                    }
+                    <div><a class="btn btn-cta" href="@editUrl">Change preferences</a></div>
+                </div>
+            }
+        </section>
+    </div>
+</div>

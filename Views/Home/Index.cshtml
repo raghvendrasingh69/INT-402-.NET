@@ -1,0 +1,173 @@
+﻿@model HomeViewModel
+@{
+    ViewData["Title"] = "Home";
+    ViewData["HeroNav"] = true;
+}
+
+<section class="hero2" style="--hero-img: url('@Url.Content("~/images/hero.jpg")')">
+    <div class="container">
+        <div class="row align-items-center gy-4">
+            <div class="col-lg-7">
+                <h1>Plan your perfect trip<br />in minutes</h1>
+                <p class="hero2-lead">Tell us your budget, days and what you love. We find destinations that fit, then help you pick a stay, shape each day and book.</p>
+                <div class="d-flex flex-wrap gap-3">
+                    <a class="btn btn-cta btn-lg" asp-controller="Trip" asp-action="Preferences"><i class="bi bi-plus-lg me-2" aria-hidden="true"></i>Plan a new trip</a>
+                    <a class="btn btn-ghost-light btn-lg" href="#popular"><i class="bi bi-search me-2" aria-hidden="true"></i>Explore destinations</a>
+                </div>
+            </div>
+
+            <div class="col-lg-4 offset-lg-1 d-none d-lg-block">
+                <aside class="why-card" aria-labelledby="why-title">
+                    <h2 id="why-title">Why choose us?</h2>
+                    <div class="why-item">
+                        <i class="bi bi-lightning-charge" aria-hidden="true"></i>
+                        <div><strong>Smart itinerary</strong><span>About three visits a day, spread across your trip</span></div>
+                    </div>
+                    <div class="why-item">
+                        <i class="bi bi-wallet2" aria-hidden="true"></i>
+                        <div><strong>Budget check</strong><span>See where every rupee goes, before you book</span></div>
+                    </div>
+                    <div class="why-item">
+                        <i class="bi bi-geo-alt" aria-hidden="true"></i>
+                        <div><strong>Top destinations</strong><span>Ranked by the interests you pick</span></div>
+                    </div>
+                </aside>
+            </div>
+        </div>
+    </div>
+</section>
+
+<section class="search-wrap" aria-label="Find destinations">
+    <div class="container">
+        <form class="finder" method="get" asp-controller="Trip" asp-action="Recommendations">
+            <div class="finder-tabs">
+                <span class="finder-tab active" aria-current="true"><i class="bi bi-airplane me-2" aria-hidden="true"></i>Trip planner</span>
+                <a class="finder-tab" href="#popular"><i class="bi bi-geo-alt me-2" aria-hidden="true"></i>Destinations</a>
+                <a class="finder-tab" asp-controller="Trip" asp-action="Preferences"><i class="bi bi-sliders me-2" aria-hidden="true"></i>Full planner</a>
+            </div>
+
+            <div class="finder-grid">
+                <div class="sf">
+                    <i class="bi bi-geo sf-icon" aria-hidden="true"></i>
+                    <div>
+                        <label for="h-city">Starting from</label>
+                        <select id="h-city" name="StartCity" class="form-select sf-input">
+                            @foreach (var c in Model.Cities.DefaultIfEmpty("Ludhiana"))
+                            {
+                                <option value="@c">@c</option>
+                            }
+                        </select>
+                    </div>
+                </div>
+
+                <div class="sf">
+                    <i class="bi bi-wallet2 sf-icon" aria-hidden="true"></i>
+                    <div>
+                        <label for="h-budget">Budget (Rs.)</label>
+                        <input id="h-budget" name="Budget" type="number" min="1" step="1" inputmode="numeric" value="20000" required class="form-control sf-input" />
+                    </div>
+                </div>
+
+                <div class="sf">
+                    <i class="bi bi-calendar3 sf-icon" aria-hidden="true"></i>
+                    <div>
+                        <label for="h-days">Days</label>
+                        <input id="h-days" name="Days" type="number" min="1" max="60" step="1" value="4" required class="form-control sf-input" />
+                    </div>
+                </div>
+
+                <div class="sf sf-drop dropdown">
+                    <i class="bi bi-stars sf-icon" aria-hidden="true"></i>
+                    <div>
+                        <span class="d-block fw-bold" id="int-label" style="font-size:.88rem;line-height:1.2">Interests</span>
+                        <button type="button" class="sf-btn dropdown-toggle" id="intBtn" data-bs-toggle="dropdown" data-bs-auto-close="outside"
+                                aria-expanded="false" aria-labelledby="int-label intBtn">
+                            <span id="intText">Any interest</span>
+                        </button>
+                        <div class="dropdown-menu interest-menu" aria-labelledby="int-label">
+                            @foreach (var i in Model.Interests)
+                            {
+                                <div class="form-check mb-1">
+                                    <input class="form-check-input" type="checkbox" id="h-int-@i.InterestId" name="InterestIds" value="@i.InterestId" data-name="@i.Name" />
+                                    <label class="form-check-label" for="h-int-@i.InterestId"><i class="bi @i.IconClass me-1" aria-hidden="true"></i>@i.Name</label>
+                                </div>
+                            }
+                        </div>
+                    </div>
+                </div>
+
+                <div class="finder-go">
+                    <button type="submit" class="btn btn-cta btn-lg"><i class="bi bi-search me-2" aria-hidden="true"></i>Plan trip</button>
+                </div>
+            </div>
+        </form>
+    </div>
+</section>
+
+<section id="popular" class="section" aria-labelledby="popular-title">
+    <div class="container">
+        <div class="section-head">
+            <h2 id="popular-title" class="section-title mb-0">Popular destinations</h2>
+            <a class="fw-semibold text-decoration-none" asp-controller="Trip" asp-action="Recommendations" asp-route-Budget="1000000" asp-route-Days="3">View all <i class="bi bi-arrow-right" aria-hidden="true"></i></a>
+        </div>
+
+        @if (Model.Popular.Any())
+        {
+            <div class="row g-4">
+                @foreach (var d in Model.Popular)
+                {
+                    <div class="col-6 col-lg-3"><partial name="_DestinationTile" model="d" /></div>
+                }
+            </div>
+        }
+        else
+        {
+            <p class="text-muted">Destinations will appear here once they are added.</p>
+        }
+    </div>
+</section>
+
+<section class="section pt-0" aria-labelledby="how-title">
+    <div class="container">
+        <h2 id="how-title" class="section-title mb-4">How it works</h2>
+        <div class="row g-4">
+            <div class="col-md-4">
+                <div class="how-step">
+                    <div class="how-num" aria-hidden="true">1</div>
+                    <h3 class="h5">Tell us your plan</h3>
+                    <p class="text-muted mb-0">Set your budget, how many days you have and what you love.</p>
+                </div>
+            </div>
+            <div class="col-md-4">
+                <div class="how-step">
+                    <div class="how-num" aria-hidden="true">2</div>
+                    <h3 class="h5">Pick and shape it</h3>
+                    <p class="text-muted mb-0">Choose a destination, hotel and transport, then arrange each day.</p>
+                </div>
+            </div>
+            <div class="col-md-4">
+                <div class="how-step">
+                    <div class="how-num" aria-hidden="true">3</div>
+                    <h3 class="h5">Check the cost, book</h3>
+                    <p class="text-muted mb-0">See where every rupee goes, then confirm and pay.</p>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+@section Scripts {
+    <script>
+        (function () {
+            var menu = document.querySelector('.interest-menu');
+            var text = document.getElementById('intText');
+            if (!menu || !text) return;
+            function update() {
+                var on = menu.querySelectorAll('input:checked');
+                text.textContent = on.length === 0 ? 'Any interest' : (on.length === 1 ? on[0].dataset.name : on.length + ' selected');
+            }
+            menu.addEventListener('change', update);
+            update();
+        })();
+    </script>
+}

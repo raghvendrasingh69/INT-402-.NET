@@ -1,0 +1,13 @@
+﻿@model DestinationCardViewModel
+<a class="tile" asp-controller="Destination" asp-action="Details" asp-route-id="@Model.DestinationId" aria-label="View details for @Model.Name">
+    <img src="@Media.Image(Url, Model.ImageUrl)" data-fallback="@Url.Content("~/images/placeholder.svg")" alt="" loading="lazy" />
+    @if (!string.IsNullOrWhiteSpace(Model.BestSeason))
+    {
+        <span class="badge badge-season tile-season"><i class="bi bi-sun me-1" aria-hidden="true"></i>@Model.BestSeason</span>
+    }
+    <span class="tile-text">
+        <strong>@Model.Name</strong>
+        <span>@Model.State</span>
+        <small>From @Money.Inr(Model.AvgDailyCost) per day</small>
+    </span>
+</a>

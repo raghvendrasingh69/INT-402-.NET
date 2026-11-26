@@ -1,0 +1,272 @@
+﻿@model BookingReviewViewModel
+@{
+    ViewData["Title"] = "Confirm booking";
+    var s = Model.Summary;
+    var c = s.Cost;
+    var startStr = s.StartDate.ToString("yyyy-MM-dd");
+
+    string DetailsUrl(string tab) => Url.Action("Details", "Destination", new
+    {
+        id = s.DestinationId, days = s.Days, budget = s.Budget, startDate = startStr, roundTrip = s.RoundTrip, tab
+    })!;
+    var itineraryUrl = Url.Action("Index", "Itinerary", new { tripId = s.TripId })!;
+    var costUrl = Url.Action("Cost", "Trip", new { tripId = s.TripId })!;
+    var canPay = Model.CanPay;
+}
+
+<div class="container section">
+    <nav aria-label="breadcrumb">
+        <ol class="breadcrumb small">
+            <li class="breadcrumb-item"><a asp-controller="Home" asp-action="Index">Home</a></li>
+            <li class="breadcrumb-item"><a href="@itineraryUrl">Itinerary</a></li>
+            <li class="breadcrumb-item"><a href="@costUrl">Cost summary</a></li>
+            <li class="breadcrumb-item active" aria-current="page">Confirm booking</li>
+        </ol>
+    </nav>
+
+    <h1 class="h2 section-title mb-4">Review and pay</h1>
+
+    @if (!s.CanEdit)
+    {
+        <div class="alert alert-info" role="status">
+            <i class="bi bi-info-circle me-1" aria-hidden="true"></i>
+            This trip is <strong>@s.Status</strong> and can't be booked again.
+            <a asp-controller="Booking" asp-action="MyBookings">See my bookings</a>.
+        </div>
+    }
+
+    @if (Model.PendingBookingId.HasValue && s.CanEdit)
+    {
+        <div class="alert alert-warning" role="status">
+            <i class="bi bi-hourglass-split me-1" aria-hidden="true"></i>
+            You already started a booking for this trip, but payment is not complete. Pay below to confirm it.
+        </div>
+    }
+
+    @if (s.CanEdit && (Model.NeedsHotel || Model.NeedsTransport || Model.StartDatePassed))
+    {
+        <div class="alert alert-danger" role="alert">
+            <div class="fw-semibold mb-1"><i class="bi bi-exclamation-octagon me-1" aria-hidden="true"></i>Fix these before you can book</div>
+            <ul class="mb-0 ps-3">
+                @if (Model.StartDatePassed)
+                {
+                    <li>Your start date has passed. <a href="@DetailsUrl("hotels")">Choose new dates</a> in the trip summary.</li>
+                }
+                @if (Model.NeedsHotel)
+                {
+                    <li>No hotel is selected. <a href="@DetailsUrl("hotels")">Choose a hotel</a>.</li>
+                }
+                @if (Model.NeedsTransport)
+                {
+                    <li>No transport is selected. <a href="@DetailsUrl("transport")">Choose transport</a>.</li>
+                }
+            </ul>
+        </div>
+    }
+
+    <div class="row g-4">
+        <!-- ===== Review ===== -->
+        <div class="col-lg-7">
+            <div class="card mb-4">
+                <div class="card-body">
+                    <h2 class="h5 mb-3">Your trip</h2>
+                    <dl class="row mb-0">
+                        <dt class="col-sm-4 fw-normal text-muted">Destination</dt>
+                        <dd class="col-sm-8 fw-semibold">@s.DestinationName</dd>
+
+                        <dt class="col-sm-4 fw-normal text-muted">Dates</dt>
+                        <dd class="col-sm-8">@s.StartDate.ToString("ddd, dd MMM yyyy") to @s.EndDate.ToString("ddd, dd MMM yyyy")
+                            <span class="text-muted">(@s.Days @(s.Days == 1 ? "day" : "days"), @s.Nights @(s.Nights == 1 ? "night" : "nights"))</span></dd>
+
+                        <dt class="col-sm-4 fw-normal text-muted">Hotel</dt>
+                        <dd class="col-sm-8">
+                            @if (s.Hotel != null)
+                            {
+                                <span class="fw-semibold">@s.Hotel.Name</span>
+                                <span class="text-warning ms-1" aria-label="@s.Hotel.Stars star hotel">
+                                    @for (var i = 0; i < s.Hotel.Stars; i++) { <i class="bi bi-star-fill" aria-hidden="true"></i> }
+                                </span>
+                                <div class="small text-muted">@Money.Inr(s.Hotel.PricePerNight) per night x @s.Nights @(s.Nights == 1 ? "night" : "nights")</div>
+                            }
+                            else if (s.Nights == 0)
+                            {
+                                <span class="text-muted">Not needed for a 1-day trip</span>
+                            }
+                            else
+                            {
+                                <span class="text-danger">Not selected</span>
+                            }
+                        </dd>
+
+                        <dt class="col-sm-4 fw-normal text-muted">Transport</dt>
+                        <dd class="col-sm-8">
+                            @if (s.Transport != null)
+                            {
+                                <span class="fw-semibold">@s.Transport.Mode</span> <span>(@s.Transport.Provider)</span>
+                                <div class="small text-muted">From @s.Transport.OriginCity, @Money.Hours(s.Transport.DurationHours), @(s.RoundTrip ? "round trip" : "one way")</div>
+                            }
+                            else
+                            {
+                                <span class="text-danger">Not selected</span>
+                            }
+                        </dd>
+
+                        <dt class="col-sm-4 fw-normal text-muted">Itinerary</dt>
+                        <dd class="col-sm-8 mb-0">@s.VisitCount planned @(s.VisitCount == 1 ? "visit" : "visits")</dd>
+                    </dl>
+                </div>
+            </div>
+
+            <div class="card mb-4">
+                <div class="card-body">
+                    <div class="d-flex justify-content-between align-items-center mb-3">
+                        <h2 class="h5 mb-0">Itinerary summary</h2>
+                        @if (s.CanEdit) { <a class="small" href="@itineraryUrl">Edit</a> }
+                    </div>
+                    @if (!Model.Days.Any())
+                    {
+                        <p class="text-muted mb-0">No visits are planned. You can still book, or <a href="@itineraryUrl">plan your itinerary</a> first.</p>
+                    }
+                    else
+                    {
+                        <div class="vstack gap-3">
+                            @foreach (var d in Model.Days)
+                            {
+                                <div>
+                                    <div class="fw-semibold mb-1">Day @d.DayNumber <span class="text-muted fw-normal small">@d.Date.ToString("ddd, dd MMM")</span></div>
+                                    <ul class="list-unstyled mb-0 small">
+                                        @foreach (var it in d.Items)
+                                        {
+                                            <li class="d-flex gap-2 align-items-baseline"><span class="time-badge">@it.TimeText</span><span>@it.Name</span></li>
+                                        }
+                                    </ul>
+                                </div>
+                            }
+                        </div>
+                    }
+                </div>
+            </div>
+
+            <div class="card">
+                <div class="card-body">
+                    <div class="d-flex justify-content-between align-items-center mb-3">
+                        <h2 class="h5 mb-0">Cost</h2>
+                        <a class="small" href="@costUrl">Full breakdown</a>
+                    </div>
+                    <table class="table table-sm align-middle cost-table mb-3">
+                        <tbody>
+                            @foreach (var l in s.Lines)
+                            {
+                                <tr><td><span class="swatch" style="background:@l.Color" aria-hidden="true"></span>@l.Label</td><td class="text-end">@Money.Inr(l.Amount)</td></tr>
+                            }
+                        </tbody>
+                        <tfoot>
+                            <tr><th scope="row">Total</th><td class="text-end fw-bold fs-5">@Money.Inr(c.Total)</td></tr>
+                        </tfoot>
+                    </table>
+
+                    @if (c.IsOver)
+                    {
+                        <div class="alert alert-warning mb-0" role="status">
+                            <i class="bi bi-exclamation-triangle me-1" aria-hidden="true"></i>
+                            This is <strong>@Money.Inr(c.OverBy)</strong> over your @Money.Inr(s.Budget) budget. You can still book, or <a href="@costUrl">look at cheaper options</a>.
+                        </div>
+                    }
+                    else
+                    {
+                        <div class="budget-banner budget-ok fs-6 py-2"><i class="bi bi-check-circle" aria-hidden="true"></i>Within your @Money.Inr(s.Budget) budget</div>
+                    }
+                </div>
+            </div>
+        </div>
+
+        <!-- ===== Payment ===== -->
+        <aside class="col-lg-5" aria-label="Payment">
+            <div class="card sticky-summary">
+                <div class="card-body">
+                    <h2 class="h5 mb-1">Payment</h2>
+                    <p class="text-muted small">Total to pay</p>
+                    <p class="display-6 fw-bold mb-3">@Money.Inr(c.Total)</p>
+
+                    <div asp-validation-summary="ModelOnly" class="alert alert-danger" role="alert"></div>
+
+                    @if (s.CanEdit)
+                    {
+                        <form method="post" asp-controller="Booking" asp-action="Pay" id="payForm">
+                            <input type="hidden" name="tripId" value="@s.TripId" />
+
+                            <div class="mb-3">
+                                <label asp-for="Payment.CardName" class="form-label"></label>
+                                <input asp-for="Payment.CardName" class="form-control" autocomplete="cc-name" />
+                                <span asp-validation-for="Payment.CardName" class="field-validation-error"></span>
+                            </div>
+
+                            <div class="mb-3">
+                                <label asp-for="Payment.CardNumber" class="form-label"></label>
+                                <input asp-for="Payment.CardNumber" class="form-control" type="text" inputmode="numeric"
+                                       autocomplete="cc-number" maxlength="23" placeholder="4242 4242 4242 4242" />
+                                <span asp-validation-for="Payment.CardNumber" class="field-validation-error"></span>
+                            </div>
+
+                            <div class="row g-3 mb-3">
+                                <div class="col-6">
+                                    <label asp-for="Payment.Expiry" class="form-label"></label>
+                                    <input asp-for="Payment.Expiry" class="form-control" type="text" inputmode="numeric"
+                                           autocomplete="cc-exp" maxlength="7" placeholder="MM/YY" />
+                                    <span asp-validation-for="Payment.Expiry" class="field-validation-error"></span>
+                                </div>
+                                <div class="col-6">
+                                    <label asp-for="Payment.Cvv" class="form-label"></label>
+                                    <input asp-for="Payment.Cvv" class="form-control" type="password" inputmode="numeric"
+                                           autocomplete="cc-csc" maxlength="4" />
+                                    <span asp-validation-for="Payment.Cvv" class="field-validation-error"></span>
+                                </div>
+                            </div>
+
+                            <button type="submit" class="btn btn-cta btn-lg w-100" disabled="@(!canPay)">Confirm and Pay @Money.Inr(c.Total)</button>
+
+                            <p class="small text-muted mt-3 mb-2">
+                                <i class="bi bi-shield-lock me-1" aria-hidden="true"></i>
+                                This is a <strong>simulated</strong> payment. No money is charged, and card details are never stored.
+                            </p>
+                            <details class="small text-muted">
+                                <summary>Test cards</summary>
+                                <ul class="mb-0 mt-1 ps-3">
+                                    <li><code>4242 4242 4242 4242</code> succeeds</li>
+                                    <li><code>4000 0000 0000 0002</code> is declined</li>
+                                    <li>Use any future expiry and any 3-digit code</li>
+                                </ul>
+                            </details>
+                        </form>
+                    }
+                    else
+                    {
+                        <a class="btn btn-primary w-100" asp-controller="Booking" asp-action="MyBookings">Go to my bookings</a>
+                    }
+                </div>
+            </div>
+        </aside>
+    </div>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+    <script>
+        (function () {
+            var number = document.getElementById('Payment_CardNumber');
+            var expiry = document.getElementById('Payment_Expiry');
+            var cvv = document.getElementById('Payment_Cvv');
+            if (!number) return;
+
+            number.addEventListener('input', function () {
+                var digits = number.value.replace(/\D/g, '').slice(0, 19);
+                number.value = digits.replace(/(.{4})/g, '$1 ').trim();
+            });
+            expiry.addEventListener('input', function () {
+                var d = expiry.value.replace(/\D/g, '').slice(0, 4);
+                expiry.value = d.length > 2 ? d.slice(0, 2) + '/' + d.slice(2) : d;
+            });
+            cvv.addEventListener('input', function () { cvv.value = cvv.value.replace(/\D/g, '').slice(0, 4); });
+        })();
+    </script>
+}

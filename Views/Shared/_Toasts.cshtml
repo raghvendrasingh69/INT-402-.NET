@@ -1,0 +1,23 @@
+﻿@{
+    var items = new List<(string Key, string Css, string Icon, string Title)>
+    {
+        ("Success", "text-bg-success", "bi-check-circle-fill", "Success"),
+        ("Error",   "text-bg-danger",  "bi-x-octagon-fill",    "Error"),
+        ("Warning", "text-bg-warning", "bi-exclamation-triangle-fill", "Notice"),
+        ("Info",    "text-bg-primary", "bi-info-circle-fill",  "Info")
+    };
+}
+<div class="toast-area" aria-live="polite" aria-atomic="true">
+    @foreach (var t in items)
+    {
+        if (TempData[t.Key] is string msg && !string.IsNullOrWhiteSpace(msg))
+        {
+            <div class="toast align-items-center @t.Css" role="@(t.Key == "Error" ? "alert" : "status")">
+                <div class="d-flex">
+                    <div class="toast-body"><i class="bi @t.Icon me-2" aria-hidden="true"></i><strong>@t.Title:</strong> @msg</div>
+                    <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast" aria-label="Close"></button>
+                </div>
+            </div>
+        }
+    }
+</div>

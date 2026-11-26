@@ -1,0 +1,21 @@
+﻿@model (string Id, string Action, string Title, string Confirm, string Cancel, string Note)
+<div class="modal fade" id="@Model.Id" tabindex="-1" aria-labelledby="@(Model.Id)Title" aria-hidden="true" data-delete-modal>
+    <div class="modal-dialog modal-dialog-centered"><div class="modal-content">
+        <form method="post" asp-controller="Admin" asp-action="@Model.Action">
+            <input type="hidden" name="id" />
+            <input type="hidden" name="returnUrl" value="@(Context.Request.Path.Value + Context.Request.QueryString.Value)" />
+            <div class="modal-header">
+                <h2 class="modal-title h5" id="@(Model.Id)Title">@Model.Title</h2>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <p class="mb-2"><strong class="js-name"></strong></p>
+                <p class="mb-0 text-muted">@Model.Note</p>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-outline-primary" data-bs-dismiss="modal">@Model.Cancel</button>
+                <button type="submit" class="btn btn-danger">@Model.Confirm</button>
+            </div>
+        </form>
+    </div></div>
+</div>

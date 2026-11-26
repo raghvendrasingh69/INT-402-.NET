@@ -1,0 +1,50 @@
+﻿@model DestinationCardViewModel
+@{
+    var startStr = Model.StartDate?.ToString("yyyy-MM-dd");
+
+    string Img(string? url)
+    {
+        if (string.IsNullOrWhiteSpace(url)) return Url.Content("~/images/placeholder.svg");
+        if (url.StartsWith("http", StringComparison.OrdinalIgnoreCase)) return url;
+        return Url.Content("~" + (url.StartsWith('/') ? url : "/" + url));
+    }
+}
+<article class="card card-soft card-hover h-100">
+    <div class="position-relative">
+        <img class="card-img-cover" src="@Img(Model.ImageUrl)" data-fallback="@Url.Content("~/images/placeholder.svg")"
+             alt="@Model.Name@(string.IsNullOrWhiteSpace(Model.State) ? "" : ", " + Model.State)" loading="lazy" />
+        @if (!string.IsNullOrWhiteSpace(Model.BestSeason))
+        {
+            <span class="badge badge-season position-absolute top-0 start-0 m-3">
+                <i class="bi bi-sun me-1" aria-hidden="true"></i>@Model.BestSeason
+            </span>
+        }
+    </div>
+    <div class="card-body d-flex flex-column">
+        <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
+            <div>
+                <h3 class="h5 mb-0">@Model.Name</h3>
+                <span class="text-muted small">@Model.State</span>
+            </div>
+            @if (Model.ShowMatch)
+            {
+                <div class="match-badge flex-shrink-0" style="--pct:@Model.MatchPercent" role="img" aria-label="@Model.MatchPercent percent interest match">
+                    <span>@Model.MatchPercent%</span>
+                </div>
+            }
+        </div>
+
+        <ul class="list-unstyled small mb-3">
+            <li><i class="bi bi-cash-coin text-primary me-2" aria-hidden="true"></i>@Money.Inr(Model.AvgDailyCost) <span class="text-muted">per day</span></li>
+            @if (Model.ShowEstimate && Model.Days.HasValue)
+            {
+                <li class="mt-1"><i class="bi bi-calendar-check text-primary me-2" aria-hidden="true"></i>Est. stay (@Model.Days days): <strong>@Money.Inr(Model.EstimatedCost)</strong></li>
+            }
+        </ul>
+
+        <a class="btn btn-outline-primary mt-auto" asp-controller="Destination" asp-action="Details"
+           asp-route-id="@Model.DestinationId" asp-route-days="@Model.Days" asp-route-budget="@Model.Budget"
+           asp-route-startDate="@startStr" asp-route-startCity="@Model.StartCity"
+           aria-label="View details for @Model.Name">View details</a>
+    </div>
+</article>

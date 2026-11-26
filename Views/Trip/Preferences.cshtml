@@ -1,0 +1,221 @@
+﻿@model TripPreferencesViewModel
+@{
+    ViewData["Title"] = "Plan a Trip";
+
+    bool HasError(string key) => ViewData.ModelState.TryGetValue(key, out var e) && e.Errors.Count > 0;
+    var startStep = 1;
+    if (!ViewData.ModelState.IsValid)
+    {
+        if (HasError("Budget")) startStep = 1;
+        else if (HasError("Days") || HasError("StartDate") || HasError("EndDate") || HasError("StartCity")) startStep = 2;
+    }
+}
+
+<div class="container section">
+    <div class="row justify-content-center">
+        <div class="col-lg-8">
+            <h1 class="h2 section-title">Plan your trip</h1>
+            <p class="text-muted mb-4">Three quick steps, then we show destinations that fit.</p>
+
+            <ol class="stepper list-unstyled" aria-label="Progress">
+                <li class="stepper-step" data-step="1"><span class="dot">1</span>Budget</li>
+                <li class="stepper-step" data-step="2"><span class="dot">2</span>Days and dates</li>
+                <li class="stepper-step" data-step="3"><span class="dot">3</span>Interests</li>
+            </ol>
+
+            <div asp-validation-summary="All" class="alert alert-danger" role="alert"></div>
+
+            <div class="card">
+                <div class="card-body p-4">
+                    <form id="prefsForm" method="get" asp-controller="Trip" asp-action="Recommendations" data-start-step="@startStep">
+
+                     
+                        <section class="step-panel" data-step="1" aria-labelledby="s1-title">
+                            <h2 id="s1-title" class="h5 mb-3">What is your total budget?</h2>
+                            <label asp-for="Budget" class="form-label"></label>
+                            <div class="input-group">
+                                <span class="input-group-text">Rs.</span>
+                                <input asp-for="Budget" type="number" min="1" step="1" inputmode="numeric" class="form-control" />
+                            </div>
+                            <span asp-validation-for="Budget" class="field-validation-error"></span>
+
+                            <input type="range" id="budgetRange" class="form-range mt-3" min="2000" max="200000" step="500" aria-label="Budget slider" />
+                            <div class="d-flex justify-content-between small text-muted">
+                                <span>Rs. 2,000</span><span>Rs. 2,00,000</span>
+                            </div>
+                        </section>
+
+                        
+                        <section class="step-panel" data-step="2" aria-labelledby="s2-title">
+                            <h2 id="s2-title" class="h5 mb-3">When are you travelling?</h2>
+
+                            <div class="mb-3">
+                                <label asp-for="StartCity" class="form-label"></label>
+                                <select asp-for="StartCity" asp-items="@(new SelectList(Model.Cities))" class="form-select"></select>
+                                <span asp-validation-for="StartCity" class="field-validation-error"></span>
+                            </div>
+
+                            <div class="row g-3">
+                                <div class="col-sm-6">
+                                    <label for="StartDate" class="form-label">Start date <span class="text-muted fw-normal">(optional)</span></label>
+                                    <input id="StartDate" name="StartDate" type="date" class="form-control"
+                                           value="@Model.StartDate?.ToString("yyyy-MM-dd")" />
+                                    <span asp-validation-for="StartDate" class="field-validation-error"></span>
+                                </div>
+                                <div class="col-sm-6">
+                                    <label for="EndDate" class="form-label">End date <span class="text-muted fw-normal">(optional)</span></label>
+                                    <input id="EndDate" name="EndDate" type="date" class="form-control"
+                                           value="@Model.EndDate?.ToString("yyyy-MM-dd")" />
+                                    <span asp-validation-for="EndDate" class="field-validation-error"></span>
+                                </div>
+                            </div>
+                            <span id="dateError" class="field-validation-error" role="alert"></span>
+
+                            <div class="mt-3">
+                                <label asp-for="Days" class="form-label"></label>
+                                <input asp-for="Days" type="number" min="1" max="60" step="1" class="form-control" aria-describedby="daysHelp" />
+                                <div id="daysHelp" class="form-text">Choosing both dates fills this in for you. A 1-day trip is fine.</div>
+                                <span asp-validation-for="Days" class="field-validation-error"></span>
+                            </div>
+                        </section>
+
+                        
+                        <section class="step-panel" data-step="3" aria-labelledby="s3-title">
+                            <h2 id="s3-title" class="h5 mb-1">What do you enjoy?</h2>
+                            <p class="text-muted small mb-3">Pick as many as you like. We rank destinations by how many you match.</p>
+                            <div class="d-flex flex-wrap gap-2">
+                                @foreach (var i in Model.AllInterests)
+                                {
+                                    <span class="position-relative">
+                                        <input class="pill-check" type="checkbox" id="int-@i.InterestId" name="InterestIds" value="@i.InterestId"
+                                               checked="@Model.InterestIds.Contains(i.InterestId)" />
+                                        <label class="pill-label" for="int-@i.InterestId"><i class="bi @i.IconClass" aria-hidden="true"></i>@i.Name</label>
+                                    </span>
+                                }
+                            </div>
+                        </section>
+
+                        <div class="d-flex justify-content-between mt-4">
+                            <button type="button" id="btnBack" class="btn btn-outline-primary" hidden><i class="bi bi-arrow-left me-1" aria-hidden="true"></i>Back</button>
+                            <span></span>
+                            <button type="button" id="btnNext" class="btn btn-primary">Next<i class="bi bi-arrow-right ms-1" aria-hidden="true"></i></button>
+                            <button type="submit" id="btnSubmit" class="btn btn-cta btn-lg" hidden>Find destinations</button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+    <script>
+        (function () {
+            const form = document.getElementById('prefsForm');
+            const panels = [...form.querySelectorAll('.step-panel')];
+            const steps = [...document.querySelectorAll('.stepper-step')];
+            const back = document.getElementById('btnBack');
+            const next = document.getElementById('btnNext');
+            const submit = document.getElementById('btnSubmit');
+            const total = panels.length;
+            let current = parseInt(form.dataset.startStep || '1', 10);
+
+            const budget = document.getElementById('Budget');
+            const range = document.getElementById('budgetRange');
+            const sd = document.getElementById('StartDate');
+            const ed = document.getElementById('EndDate');
+            const days = document.getElementById('Days');
+            const dateError = document.getElementById('dateError');
+
+            function localToday() {
+                return new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+            }
+            sd.min = localToday();
+
+            function syncRange() {
+                const v = parseFloat(budget.value);
+                if (!isNaN(v)) range.value = Math.min(Math.max(v, +range.min), +range.max);
+            }
+            syncRange();
+            range.addEventListener('input', function () {
+                budget.value = range.value;
+                if (window.jQuery) jQuery(budget).valid();
+            });
+            budget.addEventListener('input', syncRange);
+
+            function recalcDays() {
+                if (sd.value) ed.min = sd.value;
+                if (sd.value && ed.value) {
+                    const d = Math.round((new Date(ed.value) - new Date(sd.value)) / 86400000) + 1;
+                    if (d >= 1) { days.value = d; days.readOnly = true; return; }
+                }
+                days.readOnly = false;
+            }
+            sd.addEventListener('change', recalcDays);
+            ed.addEventListener('change', recalcDays);
+            recalcDays();
+
+            function dateProblem() {
+                if (!!sd.value !== !!ed.value) return 'Enter both a start date and an end date, or leave both empty.';
+                if (sd.value && ed.value) {
+                    if (ed.value < sd.value) return 'End date cannot be before the start date.';
+                    if (sd.value < localToday()) return 'Start date cannot be in the past.';
+                    const d = Math.round((new Date(ed.value) - new Date(sd.value)) / 86400000) + 1;
+                    if (d > 60) return 'Trips can be at most 60 days long.';
+                }
+                return '';
+            }
+
+            function validateStep(n) {
+                let ok = true;
+                const validator = window.jQuery ? jQuery(form).validate() : null;
+                if (validator) {
+                    panels[n - 1].querySelectorAll('input, select').forEach(function (el) {
+                        if (el.name && !validator.element(el)) ok = false;
+                    });
+                }
+                if (n === 2) {
+                    const msg = dateProblem();
+                    dateError.textContent = msg;
+                    if (msg) ok = false;
+                }
+                return ok;
+            }
+
+            function show(n) {
+                current = n;
+                panels.forEach(function (p, i) { p.classList.toggle('active', i === n - 1); });
+                steps.forEach(function (s, i) {
+                    s.classList.toggle('active', i === n - 1);
+                    s.classList.toggle('done', i < n - 1);
+                    if (i === n - 1) s.setAttribute('aria-current', 'step'); else s.removeAttribute('aria-current');
+                });
+                back.hidden = n === 1;
+                next.hidden = n === total;
+                submit.hidden = n !== total;
+            }
+
+            next.addEventListener('click', function () { if (validateStep(current) && current < total) show(current + 1); });
+            back.addEventListener('click', function () { if (current > 1) show(current - 1); });
+
+        
+            form.addEventListener('keydown', function (e) {
+                if (e.key === 'Enter' && e.target.tagName === 'INPUT' && current < total) {
+                    e.preventDefault();
+                    next.click();
+                }
+            });
+
+            form.addEventListener('submit', function (e) {
+                if (!validateStep(1) || !validateStep(2)) {
+                    e.preventDefault();
+                    e.stopImmediatePropagation();
+                    show(!validateStep(1) ? 1 : 2);
+                }
+            }, true);
+
+            show(current);
+        })();
+    </script>
+}   

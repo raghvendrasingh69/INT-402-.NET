@@ -1,0 +1,325 @@
+﻿@using System.Text.Json
+@model CostSummaryViewModel
+@{
+    ViewData["Title"] = "Cost summary";
+    var c = Model.Cost;
+    var startStr = Model.StartDate.ToString("yyyy-MM-dd");
+
+    string DetailsUrl(string tab) => Url.Action("Details", "Destination", new
+    {
+        id = Model.DestinationId, days = Model.Days, budget = Model.Budget,
+        startDate = startStr, roundTrip = Model.RoundTrip, tab
+    })!;
+    var itineraryUrl = Url.Action("Index", "Itinerary", new { tripId = Model.TripId })!;
+
+    var pct = Model.Budget > 0 ? (int)Math.Round(c.Total * 100 / Model.Budget) : 0;
+    var barPct = Math.Min(pct, 100);
+
+    var chartJson = JsonSerializer.Serialize(
+        Model.Lines.Where(l => l.Amount > 0).Select(l => new { label = l.Label, amount = l.Amount, color = l.Color }));
+
+    var missing = new List<(string Text, string Url, string Cta)>();
+    if (Model.CanEdit)
+    {
+        if (Model.Hotel == null && Model.Nights > 0)
+            missing.Add(("No hotel is selected, so the hotel cost is counted as Rs. 0.", DetailsUrl("hotels"), "Choose a hotel"));
+        if (Model.Transport == null)
+            missing.Add(("No transport is selected, so the transport cost is counted as Rs. 0.", DetailsUrl("transport"), "Choose transport"));
+        if (Model.VisitCount == 0)
+            missing.Add(("Your itinerary is empty, so no attraction fees are counted.", itineraryUrl, "Plan the itinerary"));
+    }
+
+    string KindIcon(string kind) => kind switch
+    {
+        "Hotel" => "bi-building",
+        "Transport" => "bi-signpost-split",
+        "Attraction" => "bi-camera",
+        _ => "bi-percent"
+    };
+}
+
+<div class="container section">
+    <nav aria-label="breadcrumb">
+        <ol class="breadcrumb small">
+            <li class="breadcrumb-item"><a asp-controller="Home" asp-action="Index">Home</a></li>
+            <li class="breadcrumb-item"><a href="@DetailsUrl("hotels")">@Model.DestinationName</a></li>
+            <li class="breadcrumb-item"><a href="@itineraryUrl">Itinerary</a></li>
+            <li class="breadcrumb-item active" aria-current="page">Cost summary</li>
+        </ol>
+    </nav>
+
+    <div class="mb-4">
+        <h1 class="h2 section-title">Cost summary for @Model.DestinationName</h1>
+        <div class="d-flex flex-wrap gap-2 mt-2">
+            <span class="summary-chip"><i class="bi bi-calendar3" aria-hidden="true"></i>@Model.StartDate.ToString("dd MMM yyyy") to @Model.EndDate.ToString("dd MMM yyyy")</span>
+            <span class="summary-chip"><i class="bi bi-sun" aria-hidden="true"></i>@Model.Days @(Model.Days == 1 ? "day" : "days")</span>
+            <span class="summary-chip"><i class="bi bi-wallet2" aria-hidden="true"></i>Budget @Money.Inr(Model.Budget)</span>
+            <span class="summary-chip"><i class="bi bi-arrow-left-right" aria-hidden="true"></i>@(Model.RoundTrip ? "Round trip" : "One way")</span>
+        </div>
+    </div>
+
+    @if (!Model.CanEdit)
+    {
+        <div class="alert alert-info" role="status">
+            <i class="bi bi-lock me-1" aria-hidden="true"></i>This trip is <strong>@Model.Status</strong>, so these numbers are the stored estimate and can't be changed.
+        </div>
+    }
+
+    @if (Model.SaveFailed)
+    {
+        <div class="alert alert-warning" role="alert">We couldn't store this estimate just now. The numbers below are still correct. Please refresh the page.</div>
+    }
+
+    <!-- Budget banner and progress -->
+    @if (c.IsOver)
+    {
+        <div class="budget-banner budget-over mb-3" role="status">
+            <i class="bi bi-exclamation-triangle-fill" aria-hidden="true"></i>
+            <span>Over budget by @Money.Inr(c.OverBy)</span>
+        </div>
+    }
+    else
+    {
+        <div class="budget-banner budget-ok mb-3" role="status">
+            <i class="bi bi-check-circle-fill" aria-hidden="true"></i>
+            <span>Within budget</span>
+            <span class="ms-auto fs-6 fw-normal">@Money.Inr(c.Remaining) left</span>
+        </div>
+    }
+
+    <div class="progress mb-1" role="progressbar" aria-label="Budget used" aria-valuenow="@barPct" aria-valuemin="0" aria-valuemax="100" style="height: 12px;">
+        <div class="progress-bar @(c.IsOver ? "bg-danger" : "bg-success")" style="width:@(barPct)%"></div>
+    </div>
+    <p class="small text-muted mb-4">@pct% of your @Money.Inr(Model.Budget) budget used</p>
+
+    @if (missing.Any())
+    {
+        <div class="alert alert-warning" role="status">
+            <div class="fw-semibold mb-1"><i class="bi bi-info-circle me-1" aria-hidden="true"></i>Your estimate is incomplete</div>
+            <ul class="mb-0 ps-3">
+                @foreach (var m in missing)
+                {
+                    <li>@m.Text <a href="@m.Url">@m.Cta</a></li>
+                }
+            </ul>
+        </div>
+    }
+
+    <div class="row g-4">
+        <!-- Breakdown -->
+        <div class="col-lg-7">
+            <div class="card">
+                <div class="card-body">
+                    <h2 class="h5 mb-3">Breakdown</h2>
+                    <div class="table-responsive">
+                        <table class="table align-middle cost-table mb-0">
+                            <thead>
+                                <tr><th scope="col">Category</th><th scope="col">Details</th><th scope="col" class="text-end">Amount</th></tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var l in Model.Lines)
+                                {
+                                    <tr>
+                                        <td class="text-nowrap">
+                                            <span class="swatch" style="background:@l.Color" aria-hidden="true"></span><i class="bi @l.Icon me-1" aria-hidden="true"></i>@l.Label
+                                        </td>
+                                        <td class="small text-muted">@l.Detail</td>
+                                        <td class="text-end fw-semibold">@Money.Inr(l.Amount)</td>
+                                    </tr>
+                                }
+                            </tbody>
+                            <tfoot>
+                                <tr><th scope="row" colspan="2">Total estimated cost</th><td class="text-end fw-bold fs-5">@Money.Inr(c.Total)</td></tr>
+                                <tr><th scope="row" colspan="2" class="fw-normal text-muted">Your budget</th><td class="text-end">@Money.Inr(Model.Budget)</td></tr>
+                                <tr>
+                                    <th scope="row" colspan="2" class="fw-normal text-muted">@(c.IsOver ? "Over budget by" : "Left in budget")</th>
+                                    <td class="text-end fw-semibold @(c.IsOver ? "text-danger" : "text-success")">@Money.Inr(c.IsOver ? c.OverBy : c.Remaining)</td>
+                                </tr>
+                            </tfoot>
+                        </table>
+                    </div>
+
+                    @if (Model.CanEdit)
+                    {
+                        <form method="get" asp-controller="Trip" asp-action="Cost" class="d-flex flex-wrap align-items-center gap-3 mt-3">
+                            <input type="hidden" name="tripId" value="@Model.TripId" />
+                            <div class="form-check">
+                                <input class="form-check-input" type="checkbox" id="includeMisc" name="includeMisc" value="true" checked="@Model.IncludeMisc" />
+                                <label class="form-check-label" for="includeMisc">Add a 10% miscellaneous buffer</label>
+                                <input type="hidden" name="includeMisc" value="false" />
+                            </div>
+                            <button type="submit" class="btn btn-outline-primary btn-sm">Update</button>
+                        </form>
+                    }
+                </div>
+            </div>
+        </div>
+
+        <!-- Chart -->
+        <div class="col-lg-5">
+            <div class="card h-100">
+                <div class="card-body text-center">
+                    <h2 class="h5 mb-3 text-start">Where the money goes</h2>
+                    @if (c.Total > 0)
+                    {
+                        <div class="chart-wrap">
+                            <canvas id="costChart" data-items="@chartJson" role="img"
+                                    aria-label="Doughnut chart of the estimated trip cost by category. The table next to it has the exact amounts."></canvas>
+                        </div>
+                        <p id="chartFallback" class="text-muted small mt-3" hidden>The chart could not load. The table lists every amount.</p>
+                        <p class="mt-3 mb-0 text-muted small">Total</p>
+                        <p class="h4 mb-0">@Money.Inr(c.Total)</p>
+                    }
+                    else
+                    {
+                        <p class="text-muted mb-0">There is nothing to chart yet.</p>
+                    }
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Cheaper alternatives -->
+    @if (Model.CanEdit && c.IsOver)
+    {
+        <section class="mt-5" aria-labelledby="alt-title">
+            <h2 id="alt-title" class="h4">Cheaper alternatives</h2>
+            <p class="text-muted">You are over budget by <strong>@Money.Inr(c.OverBy)</strong>. These changes could help. Savings include the buffer where it is switched on.</p>
+
+            @if (Model.Alternatives.Any())
+            {
+                <div class="row g-3">
+                    @foreach (var a in Model.Alternatives)
+                    {
+                        <div class="col-md-6 col-xl-4">
+                            <div class="card h-100 alt-card">
+                                <div class="card-body d-flex flex-column">
+                                    <div class="d-flex justify-content-between align-items-start gap-2 mb-1">
+                                        <span class="badge badge-planned"><i class="bi @KindIcon(a.Kind) me-1" aria-hidden="true"></i>@(a.Kind == "Buffer" ? "Buffer" : a.Kind)</span>
+                                        @if (a.FixesBudget)
+                                        {
+                                            <span class="badge badge-paid">Gets you within budget</span>
+                                        }
+                                    </div>
+                                    <h3 class="h6 mb-1">@a.Title</h3>
+                                    <p class="small text-muted mb-2">@a.Detail</p>
+                                    <p class="mb-3">Saves <strong>@Money.Inr(a.Saving)</strong></p>
+
+                                    <div class="mt-auto">
+                                        @switch (a.Kind)
+                                        {
+                                            case "Hotel":
+                                                <form method="post" asp-controller="Trip" asp-action="UseHotel">
+                                                    <input type="hidden" name="tripId" value="@Model.TripId" />
+                                                    <input type="hidden" name="hotelId" value="@a.Id" />
+                                                    <button type="submit" class="btn btn-primary btn-sm">Use this hotel</button>
+                                                </form>
+                                                break;
+                                            case "Transport":
+                                                <form method="post" asp-controller="Trip" asp-action="UseTransport">
+                                                    <input type="hidden" name="tripId" value="@Model.TripId" />
+                                                    <input type="hidden" name="transportId" value="@a.Id" />
+                                                    <button type="submit" class="btn btn-primary btn-sm">Use this transport</button>
+                                                </form>
+                                                break;
+                                            case "Attraction":
+                                                <a class="btn btn-outline-primary btn-sm" href="@itineraryUrl">Open itinerary</a>
+                                                break;
+                                            default:
+                                                <a class="btn btn-primary btn-sm" asp-controller="Trip" asp-action="Cost" asp-route-tripId="@Model.TripId" asp-route-includeMisc="false">Turn off buffer</a>
+                                                break;
+                                        }
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    }
+                </div>
+            }
+            else
+            {
+                <div class="card card-body">
+                    <p class="mb-2">You already have the most affordable hotel and transport for this destination. To get within budget, raise your budget or shorten the trip.</p>
+                    <div><a class="btn btn-outline-primary btn-sm" asp-controller="Trip" asp-action="Preferences" asp-route-budget="@(Model.Budget + c.OverBy)" asp-route-days="@Model.Days">Change preferences</a></div>
+                </div>
+            }
+        </section>
+    }
+
+    <!-- Actions -->
+    <div class="d-flex flex-wrap gap-2 justify-content-between align-items-center mt-5">
+        <div class="d-flex flex-wrap gap-2">
+            <a class="btn btn-outline-primary" href="@itineraryUrl"><i class="bi bi-arrow-left me-1" aria-hidden="true"></i>Back to itinerary</a>
+            <a class="btn btn-outline-primary" href="@DetailsUrl("hotels")">Hotels and transport</a>
+        </div>
+        @* Phase 7 turns this into a link to the booking page *@
+               <div class="text-end">
+            @if (Model.CanEdit)
+            {
+                <a class="btn btn-cta btn-lg" asp-controller="Booking" asp-action="Confirm" asp-route-tripId="@Model.TripId">Continue to booking</a>
+            }
+            else
+            {
+                <a class="btn btn-primary btn-lg" asp-controller="Booking" asp-action="MyBookings">View my bookings</a>
+            }
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.js"></script>
+    <script>
+        (function () {
+            var canvas = document.getElementById('costChart');
+            if (!canvas) return;
+            var fallback = document.getElementById('chartFallback');
+            if (typeof Chart === 'undefined') {
+                canvas.hidden = true;
+                if (fallback) fallback.hidden = false;
+                return;
+            }
+
+            var items = [];
+            try { items = JSON.parse(canvas.dataset.items || '[]'); } catch (e) { }
+
+            function css(name) { return getComputedStyle(document.documentElement).getPropertyValue(name).trim(); }
+            function inr(v) { return 'Rs. ' + new Intl.NumberFormat('en-IN', { maximumFractionDigits: 0 }).format(v); }
+
+            var chart = new Chart(canvas, {
+                type: 'doughnut',
+                data: {
+                    labels: items.map(function (i) { return i.label; }),
+                    datasets: [{
+                        data: items.map(function (i) { return i.amount; }),
+                        backgroundColor: items.map(function (i) { return i.color; }),
+                        borderColor: css('--st-surface'),
+                        borderWidth: 3
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    cutout: '62%',
+                    plugins: {
+                        legend: { position: 'bottom', labels: { color: css('--st-text'), usePointStyle: true, padding: 14 } },
+                        tooltip: {
+                            callbacks: {
+                                label: function (ctx) {
+                                    var total = ctx.dataset.data.reduce(function (a, b) { return a + b; }, 0);
+                                    var share = total ? Math.round(ctx.parsed * 100 / total) : 0;
+                                    return ' ' + ctx.label + ': ' + inr(ctx.parsed) + ' (' + share + '%)';
+                                }
+                            }
+                        }
+                    }
+                }
+            });
+
+            // Keep the chart readable when the theme is toggled
+            new MutationObserver(function () {
+                chart.options.plugins.legend.labels.color = css('--st-text');
+                chart.data.datasets[0].borderColor = css('--st-surface');
+                chart.update();
+            }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-bs-theme'] });
+        })();
+    </script>
+}

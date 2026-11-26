@@ -1,0 +1,51 @@
+﻿@model ToolbarModel
+<div class="d-flex flex-wrap gap-2 align-items-end mb-3">
+    <form method="get" asp-controller="Admin" asp-action="@Model.Action" class="row g-2 flex-grow-1 align-items-end" role="search">
+        @if (!string.IsNullOrWhiteSpace(Model.Query.Sort)) { <input type="hidden" name="Sort" value="@Model.Query.Sort" /> }
+        @if (!string.IsNullOrWhiteSpace(Model.Query.Dir)) { <input type="hidden" name="Dir" value="@Model.Query.Dir" /> }
+
+        <div class="col-12 col-md">
+            <label for="q-search" class="form-label small mb-1">Search</label>
+            <input id="q-search" name="Search" type="search" class="form-control" value="@Model.Query.Search" placeholder="@Model.Placeholder" />
+        </div>
+
+        @if (Model.Destinations != null)
+        {
+            <div class="col-6 col-md-3">
+                <label for="q-dest" class="form-label small mb-1">Destination</label>
+                <select id="q-dest" name="DestinationId" class="form-select">
+                    <option value="">All</option>
+                    @foreach (var d in Model.Destinations)
+                    {
+                        <option value="@d.Id" selected="@(Model.Query.DestinationId == d.Id)">@d.Name</option>
+                    }
+                </select>
+            </div>
+        }
+
+        @if (Model.ShowStatus)
+        {
+            <div class="col-6 col-md-3">
+                <label for="q-status" class="form-label small mb-1">Status</label>
+                <select id="q-status" name="Status" class="form-select">
+                    <option value="">All</option>
+                    <option value="paid" selected="@(Model.Query.Status == "paid")">Paid</option>
+                    <option value="pending" selected="@(Model.Query.Status == "pending")">Pending</option>
+                    <option value="cancelled" selected="@(Model.Query.Status == "cancelled")">Cancelled or refunded</option>
+                </select>
+            </div>
+        }
+
+        <div class="col-auto d-flex gap-2">
+            <button type="submit" class="btn btn-primary">Search</button>
+            <a class="btn btn-outline-primary" asp-controller="Admin" asp-action="@Model.Action">Reset</a>
+        </div>
+    </form>
+
+    @if (!string.IsNullOrEmpty(Model.AddTarget))
+    {
+        <button type="button" class="btn btn-cta" data-bs-toggle="modal" data-bs-target="@Model.AddTarget">
+            <i class="bi bi-plus-lg me-1" aria-hidden="true"></i>@Model.AddLabel
+        </button>
+    }
+</div>

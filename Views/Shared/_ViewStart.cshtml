@@ -1,0 +1,30 @@
+﻿@{
+    Layout = "~/Views/Shared/_Layout.cshtml";
+    var current = ViewContext.RouteData.Values["action"]?.ToString() ?? "";
+    string On(string a) => string.Equals(current, a, StringComparison.OrdinalIgnoreCase) ? "active" : "";
+}
+
+<div class="container-fluid">
+    <div class="row">
+        <nav class="col-lg-2 admin-sidebar p-3" aria-label="Admin menu">
+            <p class="text-uppercase small text-muted fw-semibold mb-2 d-none d-lg-block">Admin</p>
+            <ul class="nav flex-lg-column flex-row flex-wrap gap-1">
+                <li class="nav-item"><a class="nav-link @On("Index")" asp-controller="Admin" asp-action="Index"><i class="bi bi-speedometer2 me-2" aria-hidden="true"></i>Dashboard</a></li>
+                <li class="nav-item"><a class="nav-link @On("Destinations")" asp-controller="Admin" asp-action="Destinations"><i class="bi bi-geo-alt me-2" aria-hidden="true"></i>Destinations</a></li>
+                <li class="nav-item"><a class="nav-link @On("Hotels")" asp-controller="Admin" asp-action="Hotels"><i class="bi bi-building me-2" aria-hidden="true"></i>Hotels</a></li>
+                <li class="nav-item"><a class="nav-link @On("Transport")" asp-controller="Admin" asp-action="Transport"><i class="bi bi-signpost-split me-2" aria-hidden="true"></i>Transport</a></li>
+                <li class="nav-item"><a class="nav-link @On("Attractions")" asp-controller="Admin" asp-action="Attractions"><i class="bi bi-camera me-2" aria-hidden="true"></i>Attractions</a></li>
+                <li class="nav-item"><a class="nav-link @On("Users")" asp-controller="Admin" asp-action="Users"><i class="bi bi-people me-2" aria-hidden="true"></i>Users</a></li>
+                <li class="nav-item"><a class="nav-link @On("Bookings")" asp-controller="Admin" asp-action="Bookings"><i class="bi bi-ticket-perforated me-2" aria-hidden="true"></i>Bookings</a></li>
+            </ul>
+        </nav>
+        <div class="col-lg-10 p-3 p-md-4">
+            @RenderBody()
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script src="~/js/admin.js" asp-append-version="true"></script>
+    @await RenderSectionAsync("Scripts", required: false)
+}

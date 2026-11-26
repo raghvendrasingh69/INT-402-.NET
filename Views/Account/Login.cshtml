@@ -1,0 +1,52 @@
+﻿@model STM.ViewModels.LoginViewModel
+@{
+    ViewData["Title"] = "Login";
+}
+
+<div class="container auth-wrap">
+    <div class="card auth-card">
+        <div class="row g-0">
+            <div class="col-lg-6 auth-image d-none d-lg-flex flex-column justify-content-end text-white p-5"
+                 style="--auth-img: url('@Url.Content("~/images/auth-travel.jpg")')" aria-hidden="true">
+                <h2 class="h3">Welcome back, traveller</h2>
+                <p class="mb-0">Pick up your trip plans right where you left off.</p>
+            </div>
+
+            <div class="col-lg-6">
+                <div class="p-4 p-md-5">
+                    <h1 class="h3 mb-1">Log in</h1>
+                    <p class="text-muted mb-4">Don't have an account? <a asp-action="Register">Register</a></p>
+
+                    <div asp-validation-summary="ModelOnly" class="alert alert-danger" role="alert"></div>
+
+                    <form asp-action="Login" method="post">
+                        <input type="hidden" asp-for="ReturnUrl" />
+
+                        <div class="mb-3">
+                            <label asp-for="Email" class="form-label"></label>
+                            <input asp-for="Email" class="form-control" autocomplete="username" placeholder="you@example.com" />
+                            <span asp-validation-for="Email" class="field-validation-error"></span>
+                        </div>
+
+                        <div class="mb-3">
+                            <label asp-for="Password" class="form-label"></label>
+                            <input asp-for="Password" class="form-control" autocomplete="current-password" />
+                            <span asp-validation-for="Password" class="field-validation-error"></span>
+                        </div>
+
+                        <div class="form-check mb-4">
+                            <input asp-for="RememberMe" class="form-check-input" />
+                            <label asp-for="RememberMe" class="form-check-label"></label>
+                        </div>
+
+                        <button type="submit" class="btn btn-cta btn-lg w-100">Log in</button>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

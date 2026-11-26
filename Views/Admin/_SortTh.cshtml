@@ -1,0 +1,10 @@
+﻿@model SortHeader
+@{
+    var q = Model.Query;
+    var active = string.Equals(q.Sort, Model.Column, StringComparison.OrdinalIgnoreCase);
+    var nextDir = active && !q.Desc ? "desc" : "asc";
+    var icon = !active ? "bi-arrow-down-up" : (q.Desc ? "bi-sort-down" : "bi-sort-up");
+}
+<th scope="col" class="@Model.CssClass" aria-sort="@(active ? (q.Desc ? "descending" : "ascending") : "none")">
+    <a class="sort-link" href="@Url.Action(Model.Action, "Admin", q.ToRoute(page: 1, sort: Model.Column, dir: nextDir))">@Model.Label <i class="bi @icon" aria-hidden="true"></i></a>
+</th>

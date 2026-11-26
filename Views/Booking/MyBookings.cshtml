@@ -1,0 +1,148 @@
+﻿@model MyBookingsViewModel
+@{
+    ViewData["Title"] = "My Bookings";
+
+    string BadgeClass(string status) => status switch
+    {
+        PaymentStatus.Paid => "badge-paid",
+        PaymentStatus.Pending => "badge-pending",
+        PaymentStatus.Refunded => "badge-refunded",
+        _ => "badge-cancelled"
+    };
+    string Icon(string? mode) => mode switch
+    {
+        "Flight" => "bi-airplane",
+        "Train" => "bi-train-front",
+        "Bus" => "bi-bus-front",
+        "Car" => "bi-car-front",
+        _ => "bi-signpost"
+    };
+    string Chip(string key) => Model.Filter == key ? "active" : "";
+}
+
+<div class="container section">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+        <h1 class="h2 section-title mb-0">My bookings</h1>
+        <a class="btn btn-cta" asp-controller="Trip" asp-action="Preferences"><i class="bi bi-plus-lg me-1" aria-hidden="true"></i>Plan a new trip</a>
+    </div>
+
+    <nav class="d-flex flex-wrap gap-2 mb-4" aria-label="Filter bookings">
+        <a class="filter-chip @Chip("all")" asp-action="MyBookings" asp-route-status="all">All <span class="badge text-bg-light">@Model.CountAll</span></a>
+        <a class="filter-chip @Chip("paid")" asp-action="MyBookings" asp-route-status="paid">Paid <span class="badge text-bg-light">@Model.CountPaid</span></a>
+        <a class="filter-chip @Chip("pending")" asp-action="MyBookings" asp-route-status="pending">Pending <span class="badge text-bg-light">@Model.CountPending</span></a>
+        <a class="filter-chip @Chip("cancelled")" asp-action="MyBookings" asp-route-status="cancelled">Cancelled <span class="badge text-bg-light">@Model.CountCancelled</span></a>
+    </nav>
+
+    @if (!Model.Bookings.Any())
+    {
+        <div class="card card-body text-center py-5">
+            <div class="step-icon" aria-hidden="true"><i class="bi bi-ticket-perforated"></i></div>
+            @if (Model.CountAll == 0)
+            {
+                <h2 class="h5">No bookings yet</h2>
+                <p class="text-muted">Plan a trip, choose a hotel and transport, and your bookings will show up here.</p>
+                <div><a class="btn btn-cta" asp-controller="Trip" asp-action="Preferences">Plan your first trip</a></div>
+            }
+            else
+            {
+                <h2 class="h5">Nothing in this view</h2>
+                <p class="text-muted">No bookings match this filter.</p>
+                <div><a class="btn btn-primary" asp-action="MyBookings" asp-route-status="all">Show all bookings</a></div>
+            }
+        </div>
+    }
+    else
+    {
+        <div class="row g-4">
+            @foreach (var b in Model.Bookings)
+            {
+                <div class="col-md-6 col-xl-4">
+                    <article class="card card-soft h-100 booking-card" aria-label="Booking @b.Reference">
+                        <img class="card-img-cover" src="@Media.Image(Url, b.DestinationImage)" data-fallback="@Url.Content("~/images/placeholder.svg")"
+                             alt="@b.DestinationName" loading="lazy" />
+                        <div class="card-body d-flex flex-column">
+                            <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
+                                <div>
+                                    <h2 class="h5 mb-0">@b.DestinationName</h2>
+                                    <span class="small text-muted">@b.Reference</span>
+                                </div>
+                                <span class="badge badge-status @BadgeClass(b.PaymentStatus)">@b.PaymentStatus</span>
+                            </div>
+
+                            <ul class="list-unstyled small mb-3">
+                                <li><i class="bi bi-calendar3 text-primary me-2" aria-hidden="true"></i>@b.StartDate.ToString("dd MMM") to @b.EndDate.ToString("dd MMM yyyy") (@b.Days @(b.Days == 1 ? "day" : "days"))</li>
+                                <li class="mt-1"><i class="bi bi-building text-primary me-2" aria-hidden="true"></i>@(b.HotelName ?? "No overnight stay")</li>
+                                <li class="mt-1"><i class="bi @Icon(b.TransportMode) text-primary me-2" aria-hidden="true"></i>@(b.TransportMode ?? "No transport")</li>
+                                <li class="mt-1"><i class="bi bi-clock-history text-primary me-2" aria-hidden="true"></i>Booked on @b.BookingDate.ToLocalTime().ToString("dd MMM yyyy")</li>
+                            </ul>
+
+                            <div class="d-flex justify-content-between align-items-baseline mb-3">
+                                <span class="text-muted small">Trip status: @b.TripStatus</span>
+                                <span class="h5 mb-0">@Money.Inr(b.TotalAmount)</span>
+                            </div>
+
+                            <div class="mt-auto d-flex flex-wrap gap-2">
+                                @if (b.PaymentStatus == PaymentStatus.Pending)
+                                {
+                                    <a class="btn btn-cta btn-sm" asp-controller="Booking" asp-action="Confirm" asp-route-tripId="@b.TripId">Complete payment</a>
+                                }
+                                @if (b.PaymentStatus == PaymentStatus.Paid)
+                                {
+                                    <a class="btn btn-outline-primary btn-sm" asp-controller="Booking" asp-action="Success" asp-route-bookingId="@b.BookingId">Details</a>
+                                }
+                                @if (b.PaymentStatus is PaymentStatus.Paid or PaymentStatus.Pending)
+                                {
+                                    <a class="btn btn-outline-primary btn-sm" asp-controller="Itinerary" asp-action="Index" asp-route-tripId="@b.TripId">Itinerary</a>
+                                }
+                                @if (b.CanCancel)
+                                {
+                                    <button type="button" class="btn btn-outline-danger btn-sm ms-auto" data-bs-toggle="modal" data-bs-target="#cancelModal"
+                                            data-booking-id="@b.BookingId" data-ref="@b.Reference" data-name="@b.DestinationName"
+                                            data-status="@b.PaymentStatus" data-amount="@Money.Inr(b.TotalAmount)">Cancel</button>
+                                }
+                            </div>
+                        </div>
+                    </article>
+                </div>
+            }
+        </div>
+    }
+</div>
+
+<!-- Cancel confirmation -->
+<div class="modal fade" id="cancelModal" tabindex="-1" aria-labelledby="cancelModalTitle" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered"><div class="modal-content">
+        <form method="post" asp-controller="Booking" asp-action="Cancel">
+            <input type="hidden" name="bookingId" />
+            <div class="modal-header">
+                <h2 class="modal-title h5" id="cancelModalTitle">Cancel this booking?</h2>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <p class="mb-2">You are about to cancel <strong class="js-name"></strong> (<span class="js-ref"></span>).</p>
+                <p class="mb-0 js-note"></p>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-outline-primary" data-bs-dismiss="modal">Keep booking</button>
+                <button type="submit" class="btn btn-danger">Yes, cancel it</button>
+            </div>
+        </form>
+    </div></div>
+</div>
+
+@section Scripts {
+    <script>
+        (function () {
+            var modal = document.getElementById('cancelModal');
+            modal.addEventListener('show.bs.modal', function (ev) {
+                var b = ev.relatedTarget; if (!b) return;
+                modal.querySelector('[name=bookingId]').value = b.dataset.bookingId;
+                modal.querySelector('.js-name').textContent = b.dataset.name;
+                modal.querySelector('.js-ref').textContent = b.dataset.ref;
+                modal.querySelector('.js-note').textContent = b.dataset.status === 'Paid'
+                    ? 'Your payment of ' + b.dataset.amount + ' will be refunded, and the trip will be marked as cancelled.'
+                    : 'This booking has not been paid, so nothing will be refunded. The trip will be marked as cancelled.';
+            });
+        })();
+    </script>
+}

@@ -1,0 +1,64 @@
+﻿@model STM.ViewModels.RegisterViewModel
+@{
+    ViewData["Title"] = "Register";
+}
+
+<div class="container auth-wrap">
+    <div class="card auth-card">
+        <div class="row g-0">
+            <div class="col-lg-6 auth-image d-none d-lg-flex flex-column justify-content-end text-white p-5"
+                 style="--auth-img: url('@Url.Content("~/images/auth-travel.jpg")')" aria-hidden="true">
+                <h2 class="h3">Your next trip starts here</h2>
+                <p class="mb-0">Create a free account to plan, budget and book in one place.</p>
+            </div>
+
+            <div class="col-lg-6">
+                <div class="p-4 p-md-5">
+                    <h1 class="h3 mb-1">Create your account</h1>
+                    <p class="text-muted mb-4">Already registered? <a asp-action="Login">Log in</a></p>
+
+                    <div asp-validation-summary="ModelOnly" class="alert alert-danger" role="alert"></div>
+
+                    <form asp-action="Register" method="post">
+                        <div class="mb-3">
+                            <label asp-for="FullName" class="form-label"></label>
+                            <input asp-for="FullName" class="form-control" autocomplete="name" />
+                            <span asp-validation-for="FullName" class="field-validation-error"></span>
+                        </div>
+
+                        <div class="mb-3">
+                            <label asp-for="Email" class="form-label"></label>
+                            <input asp-for="Email" class="form-control" autocomplete="email" placeholder="you@example.com" />
+                            <span asp-validation-for="Email" class="field-validation-error"></span>
+                        </div>
+
+                        <div class="mb-3">
+                            <label asp-for="Phone" class="form-label"></label>
+                            <input asp-for="Phone" class="form-control" type="tel" autocomplete="tel" placeholder="+91 98765 43210" />
+                            <span asp-validation-for="Phone" class="field-validation-error"></span>
+                        </div>
+
+                        <div class="mb-3">
+                            <label asp-for="Password" class="form-label"></label>
+                            <input asp-for="Password" class="form-control" autocomplete="new-password" aria-describedby="pwHelp" />
+                            <div id="pwHelp" class="form-text">At least 8 characters with an uppercase letter, a lowercase letter and a number.</div>
+                            <span asp-validation-for="Password" class="field-validation-error"></span>
+                        </div>
+
+                        <div class="mb-4">
+                            <label asp-for="ConfirmPassword" class="form-label"></label>
+                            <input asp-for="ConfirmPassword" class="form-control" autocomplete="new-password" />
+                            <span asp-validation-for="ConfirmPassword" class="field-validation-error"></span>
+                        </div>
+
+                        <button type="submit" class="btn btn-cta btn-lg w-100">Create account</button>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

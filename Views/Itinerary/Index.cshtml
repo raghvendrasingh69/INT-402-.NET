@@ -1,0 +1,444 @@
+﻿@model ItineraryPageViewModel
+@{
+    ViewData["Title"] = "Itinerary";
+    var hasItems = Model.ItemCount > 0;
+    var detailsUrl = Url.Action("Details", "Destination", new
+    {
+        id = Model.DestinationId,
+        days = Model.TotalDays,
+        budget = Model.Budget,
+        startDate = Model.StartDate.ToString("yyyy-MM-dd"),
+        roundTrip = Model.RoundTrip,
+        tab = "hotels"
+    });
+}
+
+<div class="container section">
+    <nav aria-label="breadcrumb">
+        <ol class="breadcrumb small">
+            <li class="breadcrumb-item"><a asp-controller="Home" asp-action="Index">Home</a></li>
+            <li class="breadcrumb-item"><a href="@detailsUrl">@Model.DestinationName</a></li>
+            <li class="breadcrumb-item active" aria-current="page">Itinerary</li>
+        </ol>
+    </nav>
+
+    <div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-4">
+        <div>
+            <h1 class="h2 section-title">Your @Model.DestinationName itinerary</h1>
+            <div class="d-flex flex-wrap gap-2 mt-2">
+                <span class="summary-chip"><i class="bi bi-calendar3" aria-hidden="true"></i>@Model.StartDate.ToString("dd MMM yyyy") to @Model.EndDate.ToString("dd MMM yyyy")</span>
+                <span class="summary-chip"><i class="bi bi-sun" aria-hidden="true"></i>@Model.TotalDays @(Model.TotalDays == 1 ? "day" : "days")</span>
+                <span class="summary-chip"><i class="bi bi-geo-alt" aria-hidden="true"></i>@Model.ItemCount @(Model.ItemCount == 1 ? "visit" : "visits") planned</span>
+            </div>
+        </div>
+
+        @if (Model.CanEdit)
+        {
+            <div class="d-flex flex-wrap gap-2">
+                <button type="button" class="btn btn-outline-primary" data-bs-toggle="modal" data-bs-target="#addModal" disabled="@(!Model.Available.Any())">
+                    <i class="bi bi-plus-lg me-1" aria-hidden="true"></i>Add attraction
+                </button>
+                @if (hasItems)
+                {
+                    <button type="button" class="btn btn-outline-primary" data-bs-toggle="modal" data-bs-target="#regenModal">
+                        <i class="bi bi-arrow-repeat me-1" aria-hidden="true"></i>Regenerate
+                    </button>
+                }
+                else
+                {
+                    <form method="post" asp-controller="Itinerary" asp-action="Generate">
+                        <input type="hidden" name="tripId" value="@Model.TripId" />
+                        <button type="submit" class="btn btn-cta"><i class="bi bi-magic me-1" aria-hidden="true"></i>Generate itinerary</button>
+                    </form>
+                }
+            </div>
+        }
+    </div>
+
+    @if (!Model.CanEdit)
+    {
+        <div class="alert alert-info" role="status">
+            <i class="bi bi-lock me-1" aria-hidden="true"></i>This trip is <strong>@Model.Status</strong>, so the itinerary is read-only.
+        </div>
+    }
+
+    <div id="af-token">@Html.AntiForgeryToken()</div>
+
+    <div class="row g-4">
+        <div class="col-lg-8">
+            @if (!hasItems)
+            {
+                <div class="card card-body text-center py-5 mb-4">
+                    <div class="step-icon" aria-hidden="true"><i class="bi bi-signpost-2"></i></div>
+                    <h2 class="h5">No itinerary yet</h2>
+                    <p class="text-muted mb-3">We can spread the best-known attractions of @Model.DestinationName across your @Model.TotalDays @(Model.TotalDays == 1 ? "day" : "days"), about three a day. You can then change everything.</p>
+                    @if (Model.CanEdit)
+                    {
+                        <form method="post" asp-controller="Itinerary" asp-action="Generate">
+                            <input type="hidden" name="tripId" value="@Model.TripId" />
+                            <button type="submit" class="btn btn-cta btn-lg"><i class="bi bi-magic me-1" aria-hidden="true"></i>Generate itinerary</button>
+                        </form>
+                    }
+                </div>
+            }
+
+            <div class="timeline @(Model.CanEdit ? "" : "readonly")" id="timeline"
+                 data-can-edit="@(Model.CanEdit ? "true" : "false")"
+                 data-move-url="@Url.Action("Move", "Itinerary")">
+                @foreach (var day in Model.Days)
+                {
+                    <section class="timeline-day" aria-labelledby="day-@day.DayNumber">
+                        <div class="d-flex flex-wrap justify-content-between align-items-baseline gap-2 mb-2">
+                            <h2 class="h5 mb-0" id="day-@day.DayNumber">Day @day.DayNumber <span class="text-muted fw-normal fs-6">@day.Date.ToString("ddd, dd MMM")</span></h2>
+                            @if (day.Items.Any())
+                            {
+                                <span class="small text-muted">@day.Items.Count @(day.Items.Count == 1 ? "visit" : "visits") | fees @Money.Inr(day.Fees)</span>
+                            }
+                        </div>
+
+                        <ol class="timeline-drop list-unstyled" data-day="@day.DayNumber">
+                            @foreach (var it in day.Items)
+                            {
+                                <li class="timeline-item" data-item-id="@it.ItemId" draggable="@(Model.CanEdit ? "true" : "false")">
+                                    @if (Model.CanEdit)
+                                    {
+                                        <span class="drag-handle" aria-hidden="true" title="Drag to reorder or move to another day"><i class="bi bi-grip-vertical"></i></span>
+                                    }
+                                    <span class="time-badge" aria-label="Starts at @it.TimeText">@it.TimeText</span>
+                                    <div class="flex-grow-1">
+                                        <div class="fw-semibold">@it.Name</div>
+                                        @if (!string.IsNullOrWhiteSpace(it.Description))
+                                        {
+                                            <div class="small text-muted">@it.Description</div>
+                                        }
+                                        <div class="mt-1 d-flex flex-wrap align-items-center gap-2">
+                                            @if (!string.IsNullOrWhiteSpace(it.Category))
+                                            {
+                                                <span class="badge badge-planned">@it.Category</span>
+                                            }
+                                            <span class="small fw-semibold">@(it.EntryFee == 0 ? "Free" : Money.Inr(it.EntryFee))</span>
+                                        </div>
+                                    </div>
+                                    @if (Model.CanEdit)
+                                    {
+                                        <div class="d-flex gap-1 flex-shrink-0">
+                                            <button type="button" class="btn btn-outline-primary btn-sm" data-bs-toggle="modal" data-bs-target="#editModal"
+                                                    data-item-id="@it.ItemId" data-day="@it.DayNumber" data-time="@it.TimeText" data-name="@it.Name"
+                                                    aria-label="Edit day and time for @it.Name">
+                                                <i class="bi bi-pencil" aria-hidden="true"></i>
+                                            </button>
+                                            <button type="button" class="btn btn-outline-danger btn-sm" data-bs-toggle="modal" data-bs-target="#deleteModal"
+                                                    data-item-id="@it.ItemId" data-name="@it.Name"
+                                                    aria-label="Remove @it.Name">
+                                                <i class="bi bi-trash" aria-hidden="true"></i>
+                                            </button>
+                                        </div>
+                                    }
+                                </li>
+                            }
+                            @if (!day.Items.Any())
+                            {
+                                <li class="timeline-empty">Nothing planned for this day@(Model.CanEdit ? ". Drag a visit here or use Add attraction." : ".")</li>
+                            }
+                        </ol>
+                    </section>
+                }
+            </div>
+        </div>
+
+        <aside class="col-lg-4" aria-label="Itinerary summary">
+            <div class="card sticky-summary">
+                <div class="card-body">
+                    <h2 class="h5 mb-3">Itinerary summary</h2>
+                    <dl class="row small mb-3">
+                        <dt class="col-7 fw-normal text-muted">Days</dt>
+                        <dd class="col-5 text-end">@Model.TotalDays</dd>
+                        <dt class="col-7 fw-normal text-muted">Visits planned</dt>
+                        <dd class="col-5 text-end">@Model.ItemCount</dd>
+                        <dt class="col-7 fw-normal text-muted">Not yet planned</dt>
+                        <dd class="col-5 text-end">@Model.Available.Count</dd>
+                        <dt class="col-7 border-top pt-2">Entry fees</dt>
+                        <dd class="col-5 text-end fw-bold border-top pt-2">@Money.Inr(Model.TotalFees)</dd>
+                    </dl>
+
+                    @if (Model.CanEdit)
+                    {
+                        <p class="small text-muted"><i class="bi bi-hand-index me-1" aria-hidden="true"></i>Drag a visit to change its order or move it to another day. On a phone or keyboard, use the pencil button.</p>
+                    }
+                    <p class="small text-muted">These entry fees are added to your running cost on the destination page.</p>
+                    <a class="btn btn-cta w-100 mb-2" asp-controller="Trip" asp-action="Cost" asp-route-tripId="@Model.TripId"><i class="bi bi-receipt me-1" aria-hidden="true"></i>Continue to cost summary</a>
+                    <a class="btn btn-outline-primary w-100" href="@detailsUrl"><i class="bi bi-arrow-left me-1" aria-hidden="true"></i>Back to hotels and transport</a>
+                </div>
+            </div>
+        </aside>
+    </div>
+</div>
+
+@if (Model.CanEdit)
+{
+    <!-- Add attraction -->
+    <div class="modal fade" id="addModal" tabindex="-1" aria-labelledby="addModalTitle" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <form method="post" asp-controller="Itinerary" asp-action="Add">
+                    <input type="hidden" name="tripId" value="@Model.TripId" />
+                    <div class="modal-header">
+                        <h2 class="modal-title h5" id="addModalTitle">Add an attraction</h2>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                    </div>
+                    <div class="modal-body">
+                        <div class="mb-3">
+                            <label for="add-attraction" class="form-label">Attraction</label>
+                            <select id="add-attraction" name="attractionId" class="form-select" required>
+                                <option value="">Choose an attraction</option>
+                                @foreach (var g in Model.Available.GroupBy(a => string.IsNullOrWhiteSpace(a.Category) ? "Other" : a.Category!))
+                                {
+                                    <optgroup label="@g.Key">
+                                        @foreach (var a in g)
+                                        {
+                                            <option value="@a.AttractionId">@a.Name (@(a.EntryFee == 0 ? "Free" : Money.Inr(a.EntryFee)))</option>
+                                        }
+                                    </optgroup>
+                                }
+                            </select>
+                        </div>
+                        <div class="mb-3">
+                            <label for="add-day" class="form-label">Day</label>
+                            <select id="add-day" name="dayNumber" class="form-select" required>
+                                @foreach (var day in Model.Days)
+                                {
+                                    <option value="@day.DayNumber">Day @day.DayNumber (@day.Date.ToString("dd MMM"))</option>
+                                }
+                            </select>
+                        </div>
+                        <div class="mb-1">
+                            <label for="add-time" class="form-label">Start time <span class="text-muted fw-normal">(optional)</span></label>
+                            <input id="add-time" name="startTime" type="time" class="form-control" aria-describedby="addTimeHelp" />
+                            <div id="addTimeHelp" class="form-text">Leave empty to use the next free slot (09:00, 12:00 or 15:00).</div>
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-outline-primary" data-bs-dismiss="modal">Cancel</button>
+                        <button type="submit" class="btn btn-primary">Add to itinerary</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Edit day and time -->
+    <div class="modal fade" id="editModal" tabindex="-1" aria-labelledby="editModalTitle" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <form method="post" asp-controller="Itinerary" asp-action="Update">
+                    <input type="hidden" name="itemId" />
+                    <input type="hidden" name="tripId" value="@Model.TripId" />
+                    <div class="modal-header">
+                        <h2 class="modal-title h5" id="editModalTitle">Edit visit</h2>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                    </div>
+                    <div class="modal-body">
+                        <p class="fw-semibold js-name mb-3"></p>
+                        <div class="mb-3">
+                            <label for="edit-day" class="form-label">Day</label>
+                            <select id="edit-day" name="dayNumber" class="form-select" required>
+                                @foreach (var day in Model.Days)
+                                {
+                                    <option value="@day.DayNumber">Day @day.DayNumber (@day.Date.ToString("dd MMM"))</option>
+                                }
+                            </select>
+                        </div>
+                        <div class="mb-1">
+                            <label for="edit-time" class="form-label">Start time</label>
+                            <input id="edit-time" name="startTime" type="time" class="form-control" required aria-describedby="editTimeHelp" />
+                            <div id="editTimeHelp" class="form-text">The day is re-ordered by start time.</div>
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-outline-primary" data-bs-dismiss="modal">Cancel</button>
+                        <button type="submit" class="btn btn-primary">Save changes</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Delete -->
+    <div class="modal fade" id="deleteModal" tabindex="-1" aria-labelledby="deleteModalTitle" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <form method="post" asp-controller="Itinerary" asp-action="Delete">
+                    <input type="hidden" name="itemId" />
+                    <input type="hidden" name="tripId" value="@Model.TripId" />
+                    <div class="modal-header">
+                        <h2 class="modal-title h5" id="deleteModalTitle">Remove from itinerary?</h2>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                    </div>
+                    <div class="modal-body">
+                        <p class="mb-0"><strong class="js-name"></strong> will be removed. You can add it back later with Add attraction.</p>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-outline-primary" data-bs-dismiss="modal">Keep it</button>
+                        <button type="submit" class="btn btn-danger">Remove</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Regenerate -->
+    <div class="modal fade" id="regenModal" tabindex="-1" aria-labelledby="regenModalTitle" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <form method="post" asp-controller="Itinerary" asp-action="Generate">
+                    <input type="hidden" name="tripId" value="@Model.TripId" />
+                    <div class="modal-header">
+                        <h2 class="modal-title h5" id="regenModalTitle">Regenerate the itinerary?</h2>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                    </div>
+                    <div class="modal-body">
+                        <p class="mb-0">This replaces your current plan, including any visits you added, moved or re-timed, with a fresh automatic one.</p>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-outline-primary" data-bs-dismiss="modal">Cancel</button>
+                        <button type="submit" class="btn btn-cta">Regenerate</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+}
+
+@section Scripts {
+    <script>
+        (function () {
+            // Restore scroll position after a drag and drop reload
+            try {
+                var y = sessionStorage.getItem('st-scroll');
+                if (y) { window.scrollTo(0, parseInt(y, 10)); sessionStorage.removeItem('st-scroll'); }
+            } catch (e) { }
+
+            // Fill the edit and delete modals from the button that opened them
+            var editModal = document.getElementById('editModal');
+            if (editModal) editModal.addEventListener('show.bs.modal', function (ev) {
+                var b = ev.relatedTarget; if (!b) return;
+                editModal.querySelector('[name=itemId]').value = b.dataset.itemId;
+                editModal.querySelector('[name=dayNumber]').value = b.dataset.day;
+                editModal.querySelector('[name=startTime]').value = b.dataset.time;
+                editModal.querySelector('.js-name').textContent = b.dataset.name;
+            });
+            var deleteModal = document.getElementById('deleteModal');
+            if (deleteModal) deleteModal.addEventListener('show.bs.modal', function (ev) {
+                var b = ev.relatedTarget; if (!b) return;
+                deleteModal.querySelector('[name=itemId]').value = b.dataset.itemId;
+                deleteModal.querySelector('.js-name').textContent = b.dataset.name;
+            });
+
+            var timeline = document.getElementById('timeline');
+            if (!timeline || timeline.dataset.canEdit !== 'true') return;
+
+            function showToast(message, type) {
+                var area = document.querySelector('.toast-area');
+                if (!area) { alert(message); return; }
+                var el = document.createElement('div');
+                el.className = 'toast align-items-center text-bg-' + type;
+                el.setAttribute('role', 'alert');
+                el.innerHTML = '<div class="d-flex"><div class="toast-body"></div>' +
+                    '<button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast" aria-label="Close"></button></div>';
+                el.querySelector('.toast-body').textContent = message;
+                area.appendChild(el);
+                new bootstrap.Toast(el, { delay: 5000 }).show();
+            }
+
+            var dragged = null;
+            var indicator = document.createElement('li');
+            indicator.className = 'drop-indicator';
+            indicator.setAttribute('aria-hidden', 'true');
+
+            function dropPosition(list, clientY) {
+                var items = Array.prototype.slice.call(list.querySelectorAll('.timeline-item:not(.dragging)'));
+                for (var i = 0; i < items.length; i++) {
+                    var r = items[i].getBoundingClientRect();
+                    if (clientY < r.top + r.height / 2) return { index: i, before: items[i] };
+                }
+                return { index: items.length, before: null };
+            }
+
+            function clearHighlights() {
+                indicator.remove();
+                timeline.querySelectorAll('.timeline-drop.over').forEach(function (x) { x.classList.remove('over'); });
+            }
+
+            timeline.addEventListener('dragstart', function (e) {
+                var li = e.target.closest ? e.target.closest('.timeline-item') : null;
+                if (!li) return;
+                dragged = li;
+                li.classList.add('dragging');
+                e.dataTransfer.effectAllowed = 'move';
+                e.dataTransfer.setData('text/plain', li.dataset.itemId);
+            });
+
+            timeline.addEventListener('dragend', function () {
+                if (dragged) dragged.classList.remove('dragging');
+                dragged = null;
+                clearHighlights();
+            });
+
+            timeline.addEventListener('dragover', function (e) {
+                if (!dragged) return;
+                var list = e.target.closest('.timeline-drop');
+                if (!list) return;
+                e.preventDefault();
+                e.dataTransfer.dropEffect = 'move';
+                timeline.querySelectorAll('.timeline-drop.over').forEach(function (x) { if (x !== list) x.classList.remove('over'); });
+                list.classList.add('over');
+                var pos = dropPosition(list, e.clientY);
+                if (pos.before) list.insertBefore(indicator, pos.before); else list.appendChild(indicator);
+            });
+
+            timeline.addEventListener('drop', function (e) {
+                if (!dragged) return;
+                var list = e.target.closest('.timeline-drop');
+                if (!list) return;
+                e.preventDefault();
+
+                var pos = dropPosition(list, e.clientY);
+                var sameList = dragged.closest('.timeline-drop') === list;
+                var currentIndex = Array.prototype.indexOf.call(list.querySelectorAll('.timeline-item'), dragged);
+                var itemId = dragged.dataset.itemId;
+                var day = list.dataset.day;
+
+                clearHighlights();
+                if (sameList && pos.index === currentIndex) return;   // dropped where it already is
+                move(itemId, day, pos.index);
+            });
+
+            function move(itemId, day, index) {
+                timeline.classList.add('busy');
+                var token = window.stAntiForgeryToken ? window.stAntiForgeryToken() : '';
+                fetch(timeline.dataset.moveUrl, {
+                    method: 'POST',
+                    headers: { 'RequestVerificationToken': token, 'Content-Type': 'application/x-www-form-urlencoded' },
+                    body: new URLSearchParams({ itemId: itemId, targetDay: day, targetIndex: index })
+                })
+                .then(function (r) {
+                    return r.json().catch(function () { return { success: false, message: 'Unexpected response from the server.' }; })
+                        .then(function (j) { return { ok: r.ok && j.success, body: j }; });
+                })
+                .then(function (res) {
+                    if (res.ok) {
+                        try { sessionStorage.setItem('st-scroll', String(window.scrollY)); } catch (e) { }
+                        location.reload();
+                    } else {
+                        timeline.classList.remove('busy');
+                        showToast(res.body.message || 'Could not move that visit.', 'danger');
+                    }
+                })
+                .catch(function () {
+                    timeline.classList.remove('busy');
+                    showToast('Network problem. Please try again.', 'danger');
+                });
+            }
+        })();
+    </script>
+}

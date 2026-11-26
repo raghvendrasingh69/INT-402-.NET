@@ -1,0 +1,27 @@
+﻿@{
+    ViewData["Title"] = "Privacy";
+}
+
+<div class="container section">
+    <div class="row justify-content-center">
+        <div class="col-lg-8">
+            <h1 class="section-title mb-3">Privacy</h1>
+            <p class="text-muted">This is a demonstration application. Here is what it stores and how it is protected.</p>
+
+            <h2 class="h5 mt-4">What we store</h2>
+            <ul>
+                <li>Your name, email address, optional phone number and a salted password hash.</li>
+                <li>Your trips, itineraries, cost estimates and bookings.</li>
+            </ul>
+
+            <h2 class="h5 mt-4">Payments</h2>
+            <p>Payments are simulated. No money is charged, and card numbers, expiry dates and security codes are never stored or written to logs. Only a payment reference is kept.</p>
+
+            <h2 class="h5 mt-4">Logs</h2>
+            <p>Server logs record errors, failed logins and payment problems so we can fix issues. They do not contain passwords or card details.</p>
+
+            <h2 class="h5 mt-4">Your choices</h2>
+            <p>You can update your name and phone number on your <a asp-controller="Account" asp-action="Profile">profile</a> page. To delete your account, contact <a href="mailto:support@smarttravelplanner.example">support</a>.</p>
+        </div>
+    </div>
+</div>

@@ -1,0 +1,21 @@
+﻿@using System.Globalization
+@model DestinationDetailsViewModel
+@{
+    var budgetText = Model.Budget?.ToString("0.##", CultureInfo.InvariantCulture);
+    var startText = Model.StartDate?.ToString("yyyy-MM-dd");
+    var roundText = Model.RoundTrip ? "true" : "false";
+}
+<input type="hidden" name="days" value="@Model.Days" />
+@if (budgetText != null)
+{
+    <input type="hidden" name="budget" value="@budgetText" />
+}
+@if (startText != null)
+{
+    <input type="hidden" name="startDate" value="@startText" />
+}
+@if (!string.IsNullOrWhiteSpace(Model.StartCity))
+{
+    <input type="hidden" name="startCity" value="@Model.StartCity" />
+}
+<input type="hidden" name="roundTrip" value="@roundText" />

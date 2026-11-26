@@ -1,0 +1,42 @@
+﻿@model BookingSuccessViewModel
+@{
+    ViewData["Title"] = "Booking confirmed";
+    var b = Model.Row;
+    var itineraryUrl = Url.Action("Index", "Itinerary", new { tripId = b.TripId })!;
+}
+
+<div class="container section">
+    <div class="row justify-content-center">
+        <div class="col-lg-7">
+            <div class="card text-center">
+                <div class="card-body p-4 p-md-5">
+                    <div class="success-icon" aria-hidden="true"><i class="bi bi-check-lg"></i></div>
+                    <h1 class="h2">Booking confirmed!</h1>
+                    <p class="text-muted">Your trip to <strong>@b.DestinationName</strong> is booked.</p>
+
+                    <p class="mb-1 small text-muted">Your booking ID</p>
+                    <p class="ref-code mb-4" id="bookingRef">@b.Reference</p>
+
+                    <dl class="row text-start small mb-4">
+                        <dt class="col-5 fw-normal text-muted">Destination</dt><dd class="col-7 text-end">@b.DestinationName</dd>
+                        <dt class="col-5 fw-normal text-muted">Dates</dt><dd class="col-7 text-end">@b.StartDate.ToString("dd MMM yyyy") to @b.EndDate.ToString("dd MMM yyyy")</dd>
+                        <dt class="col-5 fw-normal text-muted">Length</dt><dd class="col-7 text-end">@b.Days @(b.Days == 1 ? "day" : "days")</dd>
+                        <dt class="col-5 fw-normal text-muted">Hotel</dt><dd class="col-7 text-end">@(b.HotelName ?? "No overnight stay")</dd>
+                        <dt class="col-5 fw-normal text-muted">Transport</dt><dd class="col-7 text-end">@(b.TransportMode ?? "-")</dd>
+                        <dt class="col-5 fw-normal text-muted">Planned visits</dt><dd class="col-7 text-end">@Model.Visits</dd>
+                        <dt class="col-5 fw-normal text-muted">Payment reference</dt><dd class="col-7 text-end"><code>@b.PaymentReference</code></dd>
+                        <dt class="col-5 fw-normal text-muted">Paid on</dt><dd class="col-7 text-end">@b.BookingDate.ToLocalTime().ToString("dd MMM yyyy, HH:mm")</dd>
+                        <dt class="col-5 border-top pt-2">Amount paid</dt><dd class="col-7 text-end fw-bold border-top pt-2">@Money.Inr(b.TotalAmount)</dd>
+                    </dl>
+
+                    <div class="d-flex flex-wrap justify-content-center gap-2">
+                        <a class="btn btn-primary" asp-controller="Booking" asp-action="MyBookings"><i class="bi bi-ticket-perforated me-1" aria-hidden="true"></i>My bookings</a>
+                        <a class="btn btn-outline-primary" href="@itineraryUrl"><i class="bi bi-signpost-2 me-1" aria-hidden="true"></i>View itinerary</a>
+                        <a class="btn btn-cta" asp-controller="Trip" asp-action="Preferences">Plan another trip</a>
+                    </div>
+                    <p class="small text-muted mt-4 mb-0">This was a simulated payment. No money was charged.</p>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>

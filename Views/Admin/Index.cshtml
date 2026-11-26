@@ -1,0 +1,163 @@
+﻿@using System.Text.Json
+@model DashboardViewModel
+@{
+    ViewData["Title"] = "Admin dashboard";
+    var chartJson = JsonSerializer.Serialize(Model.Top.Select(t => new { name = t.Name, bookings = t.Bookings, revenue = t.Revenue }));
+
+    string Badge(string status) => status switch
+    {
+        PaymentStatus.Paid => "badge-paid",
+        PaymentStatus.Pending => "badge-pending",
+        PaymentStatus.Refunded => "badge-refunded",
+        _ => "badge-cancelled"
+    };
+}
+
+<h1 class="h3 mb-4">Dashboard</h1>
+
+<div class="row g-3 mb-4">
+    <div class="col-sm-6 col-xl-3">
+        <div class="card stat-card h-100"><div class="card-body d-flex align-items-center gap-3">
+            <div class="stat-icon" aria-hidden="true"><i class="bi bi-ticket-perforated"></i></div>
+            <div><div class="text-muted small">Total bookings</div><div class="h4 mb-0">@Model.TotalBookings</div>
+                <div class="small text-muted">@Model.PaidBookings paid, @Model.PendingBookings pending</div></div>
+        </div></div>
+    </div>
+    <div class="col-sm-6 col-xl-3">
+        <div class="card stat-card h-100"><div class="card-body d-flex align-items-center gap-3">
+            <div class="stat-icon" aria-hidden="true"><i class="bi bi-cash-stack"></i></div>
+            <div><div class="text-muted small">Revenue</div><div class="h4 mb-0">@Money.Inr(Model.Revenue)</div>
+                <div class="small text-muted">Paid bookings only</div></div>
+        </div></div>
+    </div>
+    <div class="col-sm-6 col-xl-3">
+        <div class="card stat-card h-100"><div class="card-body d-flex align-items-center gap-3">
+            <div class="stat-icon" aria-hidden="true"><i class="bi bi-people"></i></div>
+            <div><div class="text-muted small">Users</div><div class="h4 mb-0">@Model.Users</div>
+                <div class="small text-muted"><a asp-action="Users">View all</a></div></div>
+        </div></div>
+    </div>
+    <div class="col-sm-6 col-xl-3">
+        <div class="card stat-card h-100"><div class="card-body d-flex align-items-center gap-3">
+            <div class="stat-icon" aria-hidden="true"><i class="bi bi-geo-alt"></i></div>
+            <div><div class="text-muted small">Destinations</div><div class="h4 mb-0">@Model.Destinations</div>
+                <div class="small text-muted"><a asp-action="Destinations">Manage</a></div></div>
+        </div></div>
+    </div>
+</div>
+
+<div class="row g-4 mb-4">
+    <div class="col-lg-7">
+        <div class="card h-100"><div class="card-body">
+            <h2 class="h5 mb-3">Top destinations</h2>
+            @if (Model.Top.Any())
+            {
+                <div class="admin-chart"><canvas id="topChart" data-items="@chartJson" role="img"
+                        aria-label="Bar chart of paid bookings per destination. The table beside it has the exact numbers."></canvas></div>
+                <p id="chartFallback" class="text-muted small mt-2" hidden>The chart could not load. The table lists every number.</p>
+            }
+            else
+            {
+                <p class="text-muted mb-0">No paid bookings yet. The chart fills in as trips are booked.</p>
+            }
+        </div></div>
+    </div>
+    <div class="col-lg-5">
+        <div class="card h-100"><div class="card-body">
+            <h2 class="h5 mb-3">Bookings by destination</h2>
+            @if (Model.Top.Any())
+            {
+                <div class="table-responsive">
+                    <table class="table table-sm align-middle mb-0">
+                        <thead><tr><th scope="col">Destination</th><th scope="col" class="text-end">Bookings</th><th scope="col" class="text-end">Revenue</th></tr></thead>
+                        <tbody>
+                            @foreach (var t in Model.Top)
+                            {
+                                <tr><td>@t.Name</td><td class="text-end">@t.Bookings</td><td class="text-end">@Money.Inr(t.Revenue)</td></tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+            else
+            {
+                <p class="text-muted mb-0">Nothing to show yet.</p>
+            }
+            <p class="small text-muted mt-3 mb-0">@Model.CancelledBookings cancelled or refunded @(Model.CancelledBookings == 1 ? "booking is" : "bookings are") not counted.</p>
+        </div></div>
+    </div>
+</div>
+
+<div class="card">
+    <div class="card-body pb-0 d-flex justify-content-between align-items-center">
+        <h2 class="h5 mb-0">Recent bookings</h2>
+        <a class="small" asp-action="Bookings">All bookings</a>
+    </div>
+    <div class="table-responsive">
+        <table class="table align-middle mb-0 admin-table">
+            <thead><tr><th scope="col">Booking</th><th scope="col">Traveller</th><th scope="col">Destination</th><th scope="col">Dates</th><th scope="col" class="text-end">Amount</th><th scope="col">Status</th></tr></thead>
+            <tbody>
+                @foreach (var b in Model.Recent)
+                {
+                    <tr>
+                        <td class="text-nowrap">@b.Reference</td>
+                        <td>@b.UserName<div class="small text-muted">@b.UserEmail</div></td>
+                        <td>@b.Destination</td>
+                        <td class="text-nowrap small">@b.StartDate.ToString("dd MMM") to @b.EndDate.ToString("dd MMM yyyy")</td>
+                        <td class="text-end">@Money.Inr(b.TotalAmount)</td>
+                        <td><span class="badge badge-status @Badge(b.PaymentStatus)">@b.PaymentStatus</span></td>
+                    </tr>
+                }
+                @if (!Model.Recent.Any())
+                {
+                    <tr><td colspan="6" class="text-center text-muted py-4">No bookings yet.</td></tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>
+
+@section Scripts {
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.js"></script>
+    <script>
+        (function () {
+            var canvas = document.getElementById('topChart');
+            if (!canvas) return;
+            var fallback = document.getElementById('chartFallback');
+            if (typeof Chart === 'undefined') { canvas.hidden = true; if (fallback) fallback.hidden = false; return; }
+
+            var items = [];
+            try { items = JSON.parse(canvas.dataset.items || '[]'); } catch (e) { }
+            function css(n) { return getComputedStyle(document.documentElement).getPropertyValue(n).trim(); }
+            function inr(v) { return 'Rs. ' + new Intl.NumberFormat('en-IN', { maximumFractionDigits: 0 }).format(v); }
+
+            var chart = new Chart(canvas, {
+                type: 'bar',
+                data: {
+                    labels: items.map(function (i) { return i.name; }),
+                    datasets: [{ label: 'Paid bookings', data: items.map(function (i) { return i.bookings; }),
+                                 backgroundColor: css('--st-primary'), borderRadius: 8 }]
+                },
+                options: {
+                    responsive: true,
+                    plugins: {
+                        legend: { display: false },
+                        tooltip: { callbacks: { afterLabel: function (ctx) { return 'Revenue: ' + inr(items[ctx.dataIndex].revenue); } } }
+                    },
+                    scales: {
+                        y: { beginAtZero: true, ticks: { precision: 0, color: css('--st-muted') }, grid: { color: css('--st-border') } },
+                        x: { ticks: { color: css('--st-muted') }, grid: { display: false } }
+                    }
+                }
+            });
+
+            new MutationObserver(function () {
+                chart.data.datasets[0].backgroundColor = css('--st-primary');
+                chart.options.scales.y.ticks.color = css('--st-muted');
+                chart.options.scales.y.grid.color = css('--st-border');
+                chart.options.scales.x.ticks.color = css('--st-muted');
+                chart.update();
+            }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-bs-theme'] });
+        })();
+    </script>
+}

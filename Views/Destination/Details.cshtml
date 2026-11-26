@@ -1,0 +1,483 @@
+﻿@model DestinationDetailsViewModel
+@{
+    var d = Model.Destination;
+    ViewData["Title"] = d.Name;
+    var f = Model.Filters;
+    var cost = Model.Cost;
+    var back = Context.Request.Path.Value + Context.Request.QueryString.Value;
+    var startStr = Model.StartDate?.ToString("yyyy-MM-dd");
+    var loginUrl = Url.Action("Login", "Account", new { returnUrl = back });
+
+    string Img(string? url)
+    {
+        if (string.IsNullOrWhiteSpace(url)) return Url.Content("~/images/placeholder.svg");
+        if (url.StartsWith("http", StringComparison.OrdinalIgnoreCase)) return url;
+        return Url.Content("~" + (url.StartsWith('/') ? url : "/" + url));
+    }
+    string ModeIcon(string mode) => mode switch
+    {
+        "Flight" => "bi-airplane",
+        "Train" => "bi-train-front",
+        "Bus" => "bi-bus-front",
+        "Car" => "bi-car-front",
+        _ => "bi-signpost"
+    };
+    string TabUrl(string tab) => Url.Action("Details", "Destination", new
+    {
+        id = d.DestinationId, days = Model.Days, budget = Model.Budget, startDate = startStr,
+        startCity = Model.StartCity, roundTrip = Model.RoundTrip, tab
+    })!;
+    string PaneClass(string tab) => Model.ActiveTab == tab ? "show active" : "";
+    string BtnClass(string tab) => Model.ActiveTab == tab ? "active" : "";
+    string Selected(string tab) => Model.ActiveTab == tab ? "true" : "false";
+}
+
+<div class="container section">
+    <nav aria-label="breadcrumb">
+        <ol class="breadcrumb small">
+            <li class="breadcrumb-item"><a asp-controller="Home" asp-action="Index">Home</a></li>
+            <li class="breadcrumb-item"><a asp-controller="Trip" asp-action="Preferences">Plan a trip</a></li>
+            <li class="breadcrumb-item active" aria-current="page">@d.Name</li>
+        </ol>
+    </nav>
+
+    <div class="dest-banner mb-4" style="background-image: linear-gradient(to top, rgba(10,30,40,.75), rgba(10,30,40,.1)), url('@Img(d.ImageUrl)')">
+        <div class="p-4 p-md-5">
+            @if (!string.IsNullOrWhiteSpace(d.BestSeason))
+            {
+                <span class="badge badge-season mb-2"><i class="bi bi-sun me-1" aria-hidden="true"></i>Best time: @d.BestSeason</span>
+            }
+            <h1 class="display-5 fw-bold mb-1">@d.Name</h1>
+            <p class="lead mb-0">@d.State</p>
+        </div>
+    </div>
+
+    <div class="row g-4">
+        <div class="col-lg-8">
+            <h2 class="h4">About @d.Name</h2>
+            <p>@d.Description</p>
+
+            @if (Model.Interests.Any())
+            {
+                <div class="d-flex flex-wrap gap-2 mb-4">
+                    @foreach (var i in Model.Interests)
+                    {
+                        <span class="summary-chip"><i class="bi @i.IconClass" aria-hidden="true"></i>@i.Name</span>
+                    }
+                </div>
+            }
+
+            <ul class="nav nav-pills mb-3" id="destTabs" role="tablist">
+                <li class="nav-item" role="presentation">
+                    <button class="nav-link @BtnClass("attractions")" id="tab-attractions" data-bs-toggle="pill" data-bs-target="#pane-attractions" type="button" role="tab" aria-controls="pane-attractions" aria-selected="@Selected("attractions")">
+                        <i class="bi bi-camera me-1" aria-hidden="true"></i>Attractions <span class="badge text-bg-light">@Model.Attractions.Count</span>
+                    </button>
+                </li>
+                <li class="nav-item" role="presentation">
+                    <button class="nav-link @BtnClass("hotels")" id="tab-hotels" data-bs-toggle="pill" data-bs-target="#pane-hotels" type="button" role="tab" aria-controls="pane-hotels" aria-selected="@Selected("hotels")">
+                        <i class="bi bi-building me-1" aria-hidden="true"></i>Hotels <span class="badge text-bg-light">@Model.TotalHotels</span>
+                    </button>
+                </li>
+                <li class="nav-item" role="presentation">
+                    <button class="nav-link @BtnClass("transport")" id="tab-transport" data-bs-toggle="pill" data-bs-target="#pane-transport" type="button" role="tab" aria-controls="pane-transport" aria-selected="@Selected("transport")">
+                        <i class="bi bi-signpost-split me-1" aria-hidden="true"></i>Transport <span class="badge text-bg-light">@Model.TotalTransports</span>
+                    </button>
+                </li>
+            </ul>
+
+            <div class="tab-content">
+                <!-- ===== Attractions ===== -->
+                <div class="tab-pane fade @PaneClass("attractions")" id="pane-attractions" role="tabpanel" aria-labelledby="tab-attractions" tabindex="0">
+                    @if (!Model.Attractions.Any())
+                    {
+                        <p class="text-muted">No attractions have been added yet.</p>
+                    }
+                    <div class="vstack gap-2">
+                        @foreach (var a in Model.Attractions)
+                        {
+                            <div class="card card-body py-3">
+                                <div class="d-flex justify-content-between align-items-start gap-3">
+                                    <div>
+                                        <h3 class="h6 mb-1">@a.Name</h3>
+                                        <p class="small text-muted mb-0">@a.Description</p>
+                                    </div>
+                                    <div class="text-end flex-shrink-0">
+                                        @if (!string.IsNullOrWhiteSpace(a.Category))
+                                        {
+                                            <span class="badge badge-planned d-block mb-1">@a.Category</span>
+                                        }
+                                        <span class="small fw-semibold">@(a.EntryFee == 0 ? "Free" : Money.Inr(a.EntryFee))</span>
+                                    </div>
+                                </div>
+                            </div>
+                        }
+                    </div>
+                </div>
+
+                <!-- ===== Hotels ===== -->
+                <div class="tab-pane fade @PaneClass("hotels")" id="pane-hotels" role="tabpanel" aria-labelledby="tab-hotels" tabindex="0">
+                    @if (Model.TotalHotels == 0)
+                    {
+                        <p class="text-muted">No hotels have been added yet.</p>
+                    }
+                    else
+                    {
+                        <form method="get" asp-controller="Destination" asp-action="Details" asp-route-id="@d.DestinationId"
+                              class="card card-body filter-bar mb-3" aria-label="Hotel filters">
+                            <partial name="_TripContextFields" model="Model" />
+                            <input type="hidden" name="tab" value="hotels" />
+                            @if (!string.IsNullOrWhiteSpace(f.TransportMode)) { <input type="hidden" name="TransportMode" value="@f.TransportMode" /> }
+                            @if (f.TransportMaxCost is > 0m) { <input type="hidden" name="TransportMaxCost" value="@f.TransportMaxCost" /> }
+                            @if (f.TransportMaxHours is > 0m) { <input type="hidden" name="TransportMaxHours" value="@f.TransportMaxHours" /> }
+                            @if (!string.IsNullOrWhiteSpace(f.TransportSort)) { <input type="hidden" name="TransportSort" value="@f.TransportSort" /> }
+
+                            <div class="row g-2 align-items-end">
+                                <div class="col-6 col-md-3">
+                                    <label for="HotelMaxPrice" class="form-label small mb-1">Max price / night</label>
+                                    <input id="HotelMaxPrice" name="HotelMaxPrice" type="number" min="1" step="100" class="form-control form-control-sm" value="@f.HotelMaxPrice" placeholder="Any" />
+                                </div>
+                                <div class="col-6 col-md-3">
+                                    <label for="HotelMinRating" class="form-label small mb-1">Min rating</label>
+                                    <select id="HotelMinRating" name="HotelMinRating" class="form-select form-select-sm">
+                                        <option value="">Any</option>
+                                        <option value="3.5" selected="@(f.HotelMinRating == 3.5m)">3.5 and above</option>
+                                        <option value="4" selected="@(f.HotelMinRating == 4m)">4.0 and above</option>
+                                        <option value="4.5" selected="@(f.HotelMinRating == 4.5m)">4.5 and above</option>
+                                    </select>
+                                </div>
+                                <div class="col-6 col-md-2">
+                                    <label for="HotelMinStars" class="form-label small mb-1">Stars</label>
+                                    <select id="HotelMinStars" name="HotelMinStars" class="form-select form-select-sm">
+                                        <option value="">Any</option>
+                                        <option value="3" selected="@(f.HotelMinStars == 3)">3+</option>
+                                        <option value="4" selected="@(f.HotelMinStars == 4)">4+</option>
+                                        <option value="5" selected="@(f.HotelMinStars == 5)">5</option>
+                                    </select>
+                                </div>
+                                <div class="col-6 col-md-4">
+                                    <label for="HotelSort" class="form-label small mb-1">Sort by</label>
+                                    <select id="HotelSort" name="HotelSort" class="form-select form-select-sm">
+                                        <option value="price_asc" selected="@(f.HotelSort is null or "price_asc")">Price: low to high</option>
+                                        <option value="price_desc" selected="@(f.HotelSort == "price_desc")">Price: high to low</option>
+                                        <option value="rating" selected="@(f.HotelSort == "rating")">Guest rating</option>
+                                        <option value="stars" selected="@(f.HotelSort == "stars")">Star category</option>
+                                    </select>
+                                </div>
+                                <div class="col-12 d-flex gap-2">
+                                    <button type="submit" class="btn btn-primary btn-sm">Apply filters</button>
+                                    <a class="btn btn-outline-primary btn-sm" href="@TabUrl("hotels")">Reset</a>
+                                </div>
+                            </div>
+                        </form>
+
+                        @if (Model.Nights == 0)
+                        {
+                            <p class="small text-muted"><i class="bi bi-info-circle me-1" aria-hidden="true"></i>This is a 1-day trip, so no overnight hotel cost is added.</p>
+                        }
+
+                        @if (!Model.Hotels.Any())
+                        {
+                            <div class="card card-body text-center py-4">
+                                <p class="mb-2">No hotels match your filters.</p>
+                                <div><a class="btn btn-primary btn-sm" href="@TabUrl("hotels")">Reset filters</a></div>
+                            </div>
+                        }
+
+                        <div class="row g-3">
+                            @foreach (var h in Model.Hotels)
+                            {
+                                var isSelected = Model.SelectedHotel?.HotelId == h.HotelId;
+                                <div class="col-md-6">
+                                    <div class="card h-100 @(isSelected ? "selected-card" : "")">
+                                        <div class="card-body d-flex flex-column">
+                                            <div class="d-flex justify-content-between align-items-start gap-2">
+                                                <h3 class="h6 mb-1">@h.Name</h3>
+                                                @if (!string.IsNullOrWhiteSpace(h.Category))
+                                                {
+                                                    <span class="badge badge-planned">@h.Category</span>
+                                                }
+                                            </div>
+                                            <div class="text-warning mb-2" aria-label="@h.Stars star hotel">
+                                                @for (var s = 0; s < h.Stars; s++) { <i class="bi bi-star-fill" aria-hidden="true"></i> }
+                                            </div>
+                                            <p class="small text-muted mb-2"><i class="bi bi-hand-thumbs-up me-1" aria-hidden="true"></i>Guest rating @h.Rating.ToString("0.0") / 5</p>
+                                            <p class="mb-1"><span class="h5">@Money.Inr(h.PricePerNight)</span> <span class="text-muted small">per night</span></p>
+                                            <p class="small text-muted mb-3">
+                                                @if (Model.Nights > 0)
+                                                {
+                                                    <text>@Money.Inr(h.PricePerNight * Model.Nights) for @Model.Nights @(Model.Nights == 1 ? "night" : "nights")</text>
+                                                }
+                                                else
+                                                {
+                                                    <text>No overnight stay</text>
+                                                }
+                                            </p>
+
+                                            <div class="mt-auto">
+                                                @if (!Model.IsLoggedIn)
+                                                {
+                                                    <a class="btn btn-primary btn-sm" href="@loginUrl">Log in to select</a>
+                                                }
+                                                else if (isSelected)
+                                                {
+                                                    <div class="d-flex align-items-center gap-2">
+                                                        <span class="badge badge-paid"><i class="bi bi-check-circle me-1" aria-hidden="true"></i>Selected</span>
+                                                        <form method="post" asp-controller="Hotel" asp-action="Remove" asp-route-id="@d.DestinationId" data-no-spinner>
+                                                            <input type="hidden" name="returnUrl" value="@back" />
+                                                            <button type="submit" class="btn btn-outline-primary btn-sm">Remove</button>
+                                                        </form>
+                                                    </div>
+                                                }
+                                                else
+                                                {
+                                                    <form method="post" asp-controller="Hotel" asp-action="Select" asp-route-id="@d.DestinationId">
+                                                        <input type="hidden" name="hotelId" value="@h.HotelId" />
+                                                        <partial name="_TripContextFields" model="Model" />
+                                                        <input type="hidden" name="returnUrl" value="@back" />
+                                                        <button type="submit" class="btn btn-primary btn-sm">Select</button>
+                                                    </form>
+                                                }
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            }
+                        </div>
+                    }
+                </div>
+
+                <!-- ===== Transport ===== -->
+                <div class="tab-pane fade @PaneClass("transport")" id="pane-transport" role="tabpanel" aria-labelledby="tab-transport" tabindex="0">
+                    @if (Model.TotalTransports == 0)
+                    {
+                        <p class="text-muted">No transport options have been added yet.</p>
+                    }
+                    else
+                    {
+                        <form method="get" asp-controller="Destination" asp-action="Details" asp-route-id="@d.DestinationId"
+                              class="card card-body filter-bar mb-3" aria-label="Transport filters">
+                            <partial name="_TripContextFields" model="Model" />
+                            <input type="hidden" name="tab" value="transport" />
+                            @if (f.HotelMaxPrice is > 0m) { <input type="hidden" name="HotelMaxPrice" value="@f.HotelMaxPrice" /> }
+                            @if (f.HotelMinRating is > 0m) { <input type="hidden" name="HotelMinRating" value="@f.HotelMinRating" /> }
+                            @if (f.HotelMinStars is > 0) { <input type="hidden" name="HotelMinStars" value="@f.HotelMinStars" /> }
+                            @if (!string.IsNullOrWhiteSpace(f.HotelSort)) { <input type="hidden" name="HotelSort" value="@f.HotelSort" /> }
+
+                            <div class="row g-2 align-items-end">
+                                <div class="col-6 col-md-3">
+                                    <label for="TransportMode" class="form-label small mb-1">Mode</label>
+                                    <select id="TransportMode" name="TransportMode" class="form-select form-select-sm">
+                                        <option value="">Any</option>
+                                        @foreach (var m in TransportMode.All)
+                                        {
+                                            <option value="@m" selected="@(f.TransportMode == m)">@m</option>
+                                        }
+                                    </select>
+                                </div>
+                                <div class="col-6 col-md-3">
+                                    <label for="TransportMaxCost" class="form-label small mb-1">Max cost (one way)</label>
+                                    <input id="TransportMaxCost" name="TransportMaxCost" type="number" min="1" step="100" class="form-control form-control-sm" value="@f.TransportMaxCost" placeholder="Any" />
+                                </div>
+                                <div class="col-6 col-md-3">
+                                    <label for="TransportMaxHours" class="form-label small mb-1">Max hours</label>
+                                    <input id="TransportMaxHours" name="TransportMaxHours" type="number" min="1" step="1" class="form-control form-control-sm" value="@f.TransportMaxHours" placeholder="Any" />
+                                </div>
+                                <div class="col-6 col-md-3">
+                                    <label for="TransportSort" class="form-label small mb-1">Sort by</label>
+                                    <select id="TransportSort" name="TransportSort" class="form-select form-select-sm">
+                                        <option value="cost_asc" selected="@(f.TransportSort is null or "cost_asc")">Cost: low to high</option>
+                                        <option value="cost_desc" selected="@(f.TransportSort == "cost_desc")">Cost: high to low</option>
+                                        <option value="duration" selected="@(f.TransportSort == "duration")">Fastest first</option>
+                                    </select>
+                                </div>
+                                <div class="col-12 d-flex gap-2">
+                                    <button type="submit" class="btn btn-primary btn-sm">Apply filters</button>
+                                    <a class="btn btn-outline-primary btn-sm" href="@TabUrl("transport")">Reset</a>
+                                </div>
+                            </div>
+                        </form>
+
+                        @if (!Model.Transports.Any())
+                        {
+                            <div class="card card-body text-center py-4">
+                                <p class="mb-2">No transport options match your filters.</p>
+                                <div><a class="btn btn-primary btn-sm" href="@TabUrl("transport")">Reset filters</a></div>
+                            </div>
+                        }
+                        else
+                        {
+                            <div class="table-responsive">
+                                <table class="table align-middle">
+                                    <thead>
+                                        <tr>
+                                            <th scope="col">Mode</th>
+                                            <th scope="col">Provider</th>
+                                            <th scope="col">Duration</th>
+                                            <th scope="col" class="text-end">One way</th>
+                                            <th scope="col" class="text-end">Trip total (@(Model.RoundTrip ? "round trip" : "one way"))</th>
+                                            <th scope="col"><span class="visually-hidden">Action</span></th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        @foreach (var t in Model.Transports)
+                                        {
+                                            var isSelected = Model.SelectedTransport?.TransportId == t.TransportId;
+                                            <tr class="@(isSelected ? "table-active" : "")">
+                                                <td><i class="bi @ModeIcon(t.Mode) text-primary me-2" aria-hidden="true"></i>@t.Mode<div class="small text-muted">from @t.OriginCity</div></td>
+                                                <td>@t.Provider</td>
+                                                <td>@Money.Hours(t.DurationHours)</td>
+                                                <td class="text-end">@Money.Inr(t.Cost)</td>
+                                                <td class="text-end fw-semibold">@Money.Inr(t.Cost * (Model.RoundTrip ? 2 : 1))</td>
+                                                <td class="text-end">
+                                                    @if (!Model.IsLoggedIn)
+                                                    {
+                                                        <a class="btn btn-primary btn-sm" href="@loginUrl">Log in to select</a>
+                                                    }
+                                                    else if (isSelected)
+                                                    {
+                                                        <div class="d-flex justify-content-end align-items-center gap-2">
+                                                            <span class="badge badge-paid">Selected</span>
+                                                            <form method="post" asp-controller="Transport" asp-action="Remove" asp-route-id="@d.DestinationId" data-no-spinner>
+                                                                <input type="hidden" name="returnUrl" value="@back" />
+                                                                <button type="submit" class="btn btn-outline-primary btn-sm">Remove</button>
+                                                            </form>
+                                                        </div>
+                                                    }
+                                                    else
+                                                    {
+                                                        <form method="post" asp-controller="Transport" asp-action="Select" asp-route-id="@d.DestinationId">
+                                                            <input type="hidden" name="transportId" value="@t.TransportId" />
+                                                            <partial name="_TripContextFields" model="Model" />
+                                                            <input type="hidden" name="returnUrl" value="@back" />
+                                                            <button type="submit" class="btn btn-primary btn-sm">Select</button>
+                                                        </form>
+                                                    }
+                                                </td>
+                                            </tr>
+                                        }
+                                    </tbody>
+                                </table>
+                            </div>
+                        }
+                    }
+                </div>
+            </div>
+        </div>
+
+        <!-- ===== Sticky summary ===== -->
+        <aside class="col-lg-4" aria-label="Trip summary">
+            <div class="card sticky-summary">
+                <div class="card-body">
+                    <h2 class="h5 mb-3">Your trip so far</h2>
+
+                    <form method="get" asp-controller="Destination" asp-action="Details" asp-route-id="@d.DestinationId" class="row g-2 mb-3">
+                        <input type="hidden" name="tab" value="@Model.ActiveTab" />
+                        @if (!string.IsNullOrWhiteSpace(Model.StartCity)) { <input type="hidden" name="startCity" value="@Model.StartCity" /> }
+                        <div class="col-4">
+                            <label for="s-days" class="form-label small mb-1">Days</label>
+                            <input id="s-days" name="days" type="number" min="1" max="60" class="form-control form-control-sm" value="@Model.Days" />
+                        </div>
+                        <div class="col-8">
+                            <label for="s-budget" class="form-label small mb-1">Budget (Rs.)</label>
+                            <input id="s-budget" name="budget" type="number" min="1" class="form-control form-control-sm" value="@Model.Budget" />
+                        </div>
+                        <div class="col-12">
+                            <label for="s-start" class="form-label small mb-1">Start date <span class="text-muted">(optional)</span></label>
+                            <input id="s-start" name="startDate" type="date" class="form-control form-control-sm" value="@startStr" />
+                        </div>
+                        <div class="col-12">
+                            <div class="form-check">
+                                <input class="form-check-input" type="checkbox" id="s-round" name="roundTrip" value="true" checked="@Model.RoundTrip" />
+                                <label class="form-check-label small" for="s-round">Round trip (transport counted twice)</label>
+                                <input type="hidden" name="roundTrip" value="false" />
+                            </div>
+                        </div>
+                        <div class="col-12 d-grid">
+                            <button type="submit" class="btn btn-outline-primary btn-sm">Update estimate</button>
+                        </div>
+                    </form>
+
+                    @if (!Model.IsLoggedIn)
+                    {
+                        <div class="alert alert-info small py-2" role="status">
+                            <a href="@loginUrl">Log in</a> to save your hotel and transport choices.
+                        </div>
+                    }
+                    else if (!Model.Budget.HasValue)
+                    {
+                        <div class="alert alert-warning small py-2" role="status">
+                            Enter your budget above and click <strong>Update estimate</strong> before selecting.
+                        </div>
+                    }
+
+                    <dl class="row small mb-3">
+                        <dt class="col-5 fw-normal text-muted">Destination</dt><dd class="col-7 text-end">@d.Name</dd>
+                        <dt class="col-5 fw-normal text-muted">Length</dt><dd class="col-7 text-end">@Model.Days @(Model.Days == 1 ? "day" : "days") (@Model.Nights @(Model.Nights == 1 ? "night" : "nights"))</dd>
+                        <dt class="col-5 fw-normal text-muted">Dates</dt>
+                        <dd class="col-7 text-end">
+                            @if (Model.StartDate.HasValue)
+                            {
+                                <text>@Model.StartDate.Value.ToString("dd MMM yyyy") to @Model.EndDate!.Value.ToString("dd MMM yyyy")</text>
+                            }
+                            else
+                            {
+                                <span class="text-muted">Not set yet</span>
+                            }
+                        </dd>
+                        <dt class="col-5 fw-normal text-muted">Hotel</dt>
+                        <dd class="col-7 text-end">
+                            @if (Model.SelectedHotel != null) { <text>@Model.SelectedHotel.Name<br /><span class="text-muted">@Money.Inr(Model.SelectedHotel.PricePerNight) per night</span></text> }
+                            else { <span class="text-muted">Not selected</span> }
+                        </dd>
+                        <dt class="col-5 fw-normal text-muted">Transport</dt>
+                        <dd class="col-7 text-end">
+                            @if (Model.SelectedTransport != null) { <text>@Model.SelectedTransport.Mode<br /><span class="text-muted">@Model.SelectedTransport.Provider</span></text> }
+                            else { <span class="text-muted">Not selected</span> }
+                        </dd>
+                    </dl>
+
+                    <h3 class="h6">Running cost</h3>
+                    <dl class="row small mb-2">
+                        <dt class="col-7 fw-normal">Hotel (@Model.Nights @(Model.Nights == 1 ? "night" : "nights"))</dt><dd class="col-5 text-end">@Money.Inr(cost.Hotel)</dd>
+                        <dt class="col-7 fw-normal">Transport (@(Model.RoundTrip ? "round trip" : "one way"))</dt><dd class="col-5 text-end">@Money.Inr(cost.Transport)</dd>
+                        <dt class="col-7 fw-normal">Attractions</dt><dd class="col-5 text-end">@Money.Inr(cost.Attractions)</dd>
+                        <dt class="col-7 fw-normal">Food (@(Model.Nights + 1) @(Model.Nights == 0 ? "day" : "days"))</dt><dd class="col-5 text-end">@Money.Inr(cost.Food)</dd>
+                        <dt class="col-7 border-top pt-2">Subtotal</dt><dd class="col-5 text-end fw-bold border-top pt-2">@Money.Inr(cost.Subtotal)</dd>
+                    </dl>
+
+                    @if (Model.Budget.HasValue)
+                    {
+                        <div class="progress mb-2" role="progressbar" aria-label="Budget used" aria-valuenow="@cost.PercentUsed" aria-valuemin="0" aria-valuemax="100" style="height: 10px;">
+                            <div class="progress-bar @(cost.IsOver ? "bg-danger" : "bg-success")" style="width:@(cost.PercentUsed)%"></div>
+                        </div>
+                        <p class="small text-muted mb-2">@cost.PercentUsed% of @Money.Inr(Model.Budget) used</p>
+
+                        if (cost.IsOver)
+                        {
+                            <div class="budget-banner budget-over fs-6 py-2"><i class="bi bi-exclamation-triangle" aria-hidden="true"></i>Over budget by @Money.Inr(cost.OverBy)</div>
+                        }
+                        else
+                        {
+                            <div class="budget-banner budget-ok fs-6 py-2"><i class="bi bi-check-circle" aria-hidden="true"></i>Within budget (@Money.Inr(cost.Remaining) left)</div>
+                        }
+                    }
+
+                                        <hr />
+                    @if (Model.IsLoggedIn)
+                    {
+                        <form method="post" asp-controller="Itinerary" asp-action="Start" asp-route-id="@d.DestinationId">
+                            <partial name="_TripContextFields" model="Model" />
+                            <input type="hidden" name="returnUrl" value="@back" />
+                            <button type="submit" class="btn btn-cta w-100"><i class="bi bi-signpost-2 me-1" aria-hidden="true"></i>Build my itinerary</button>
+                        </form>
+                    }
+                    else
+                    {
+                        <a class="btn btn-cta w-100" href="@loginUrl">Log in to build your itinerary</a>
+                    }
+                    <p class="small text-muted mt-3 mb-0">The final cost summary also adds attraction fees from your itinerary and an optional 10% buffer (about @Money.Inr(cost.MiscSuggestion) now).</p>
+                </div>
+            </div>
+        </aside>
+    </div>
+</div>
