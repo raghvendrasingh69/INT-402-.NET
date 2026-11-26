@@ -9,39 +9,29 @@ using STM.Services.Interfaces;
 
 var builder = WebApplication.CreateBuilder(args);
 
-// Render terminates HTTPS at its proxy and forwards the original scheme.
-// Only clear proxy trust restrictions if the app cannot be reached directly
-// by untrusted clients outside Render's proxy.
+// Render terminates HTTPS outside the container.
 builder.Services.Configure<ForwardedHeadersOptions>(options =>
 {
     options.ForwardedHeaders =
         ForwardedHeaders.XForwardedFor |
         ForwardedHeaders.XForwardedProto;
-
     options.ForwardLimit = 1;
 
-    // Render proxy IPs may change. Keep these lines only when direct access
-    // to the app container is blocked and traffic comes through Render.
     options.KnownIPNetworks.Clear();
     options.KnownProxies.Clear();
 });
 
-// Logging: console/debug plus a daily file in the logs folder.
 builder.Logging.AddProvider(
     new FileLoggerProvider(
-        Path.Combine(builder.Environment.ContentRootPath, "logs")
-    )
-);
+        Path.Combine(builder.Environment.ContentRootPath, "logs")));
 
 var connectionString =
     builder.Configuration.GetConnectionString("DefaultConnection")
     ?? throw new InvalidOperationException(
-        "Connection string 'DefaultConnection' not found."
-    );
+        "Connection string 'DefaultConnection' not found.");
 
 builder.Services.AddDbContext<AppDbContext>(options =>
-    options.UseSqlServer(connectionString)
-);
+    options.UseSqlServer(connectionString));
 
 builder.Services
     .AddIdentity<IdentityUser, IdentityRole>(options =>
@@ -57,7 +47,8 @@ builder.Services
         options.Lockout.MaxFailedAccessAttempts = 5;
         options.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(5);
 
-        options.Stores.SchemaVersion = IdentitySchemaVersions.Version2;
+        options.Stores.SchemaVersion =
+            IdentitySchemaVersions.Version2;
     })
     .AddEntityFrameworkStores<AppDbContext>()
     .AddDefaultTokenProviders();
@@ -80,7 +71,8 @@ builder.Services.AddAntiforgery(options =>
 
 builder.Services.AddControllersWithViews(options =>
 {
-    options.Filters.Add(new AutoValidateAntiforgeryTokenAttribute());
+    options.Filters.Add(
+        new AutoValidateAntiforgeryTokenAttribute());
 });
 
 builder.Services.AddScoped<IAccountService, AccountService>();
@@ -93,29 +85,24 @@ builder.Services.AddScoped<IAdminService, AdminService>();
 
 var app = builder.Build();
 
-// Must run before HTTPS redirection and other middleware that uses the scheme.
+// Process Render's X-Forwarded-* headers first.
 app.UseForwardedHeaders();
 
 await IdentitySeeder.SeedAsync(app.Services);
 
 var friendlyErrors =
-    !app.Environment.IsDevelopment() ||
-    app.Configuration.GetValue<bool>("FriendlyErrorPages");
+    !app.Environment.IsDevelopment()
+    || app.Configuration.GetValue<bool>("FriendlyErrorPages");
 
 if (friendlyErrors)
-{
     app.UseExceptionHandler("/Home/Error");
-}
 
 if (!app.Environment.IsDevelopment())
-{
     app.UseHsts();
-}
 
 app.UseStatusCodePagesWithReExecute(
     "/Home/StatusCode",
-    "?code={0}"
-);
+    "?code={0}");
 
 app.Use(async (context, next) =>
 {
@@ -123,7 +110,8 @@ app.Use(async (context, next) =>
 
     headers["X-Content-Type-Options"] = "nosniff";
     headers["X-Frame-Options"] = "DENY";
-    headers["Referrer-Policy"] = "strict-origin-when-cross-origin";
+    headers["Referrer-Policy"] =
+        "strict-origin-when-cross-origin";
     headers["Permissions-Policy"] =
         "camera=(), microphone=(), geolocation=()";
 
@@ -138,7 +126,6 @@ app.UseAuthorization();
 
 app.MapControllerRoute(
     name: "default",
-    pattern: "{controller=Home}/{action=Index}/{id?}"
-);
+    pattern: "{controller=Home}/{action=Index}/{id?}");
 
 app.Run();
